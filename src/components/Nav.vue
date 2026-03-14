@@ -7,13 +7,6 @@ const siteStore = useSiteStore()
 <template>
   <nav class="side-nav">
     <div class="nav-links">
-      <router-link to="/" class="nav-item home-link" title="Home">
-        <span class="dot"></span>
-        <span class="label">Home</span>
-      </router-link>
-      
-      <div class="divider"></div>
-      
       <router-link 
         v-for="app in siteStore.availableApps" 
         :key="app.id" 
