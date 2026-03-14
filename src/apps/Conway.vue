@@ -84,7 +84,7 @@ const runSimulation = () => {
 };
 
 const getCellColor = (status: number) => {
-  if (status === 0) return '#0d0d12';
+  if (status === 0) return '#000000';
   if (status === 1) return '#ffff00';
   const t = (status - 2) / (MAX_STATES - 2);
   let h, s, l;
@@ -108,7 +108,7 @@ const draw = () => {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  ctx.fillStyle = '#0d0d12';
+  ctx.fillStyle = '#000000';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   for (let r = 0; r < ROWS; r++) {
@@ -237,15 +237,16 @@ watch(speed, () => {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background-color: transparent;
+  background-color: #000000;
   color: #fff;
   font-family: 'Inter', sans-serif;
 }
 
 .header {
-  padding: 4rem 2rem 2rem 2rem;
+  padding: 6rem 2rem 2rem 2rem;
   text-align: center;
   z-index: 10;
+  background-color: #000000;
 }
 
 h1 {
@@ -271,7 +272,7 @@ button {
   font-size: 0.9em;
   font-weight: 500;
   font-family: 'Roboto Mono', monospace;
-  background-color: #1a1a24;
+  background-color: #111;
   color: #00ffcc;
   cursor: pointer;
   transition: all 0.2s;
@@ -280,12 +281,12 @@ button {
 button:hover {
   border-color: #00ffcc;
   box-shadow: 0 0 15px rgba(0, 255, 204, 0.3);
-  background-color: #252533;
+  background-color: #222;
 }
 
 button.primary, button.active {
   background-color: #00ffcc;
-  color: #0d0d12;
+  color: #000;
 }
 
 .canvas-container {
@@ -293,19 +294,21 @@ button.primary, button.active {
   display: flex;
   justify-content: center;
   align-items: center;
-  padding: 1rem;
+  padding: 2rem;
+  background-color: #000000;
 }
 
 canvas {
   cursor: crosshair;
-  border: 1px solid #1a1a24;
-  box-shadow: 0 0 30px rgba(0, 0, 0, 0.5);
+  border: 1px solid #222;
+  box-shadow: 0 0 50px rgba(0, 0, 0, 1);
+  background-color: #000000;
 }
 
 .footer {
-  padding: 2rem;
-  background: rgba(26, 26, 36, 0.8);
-  border-top: 1px solid rgba(0, 255, 204, 0.1);
+  padding: 3rem 2rem;
+  background: #000000;
+  border-top: 1px solid #111;
 }
 
 .slider-container {
