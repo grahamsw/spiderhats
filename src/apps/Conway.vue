@@ -246,17 +246,16 @@ watch(speed, () => {
 <style scoped>
 .conway-container {
   width: 100%;
-  height: 100vh;
+  min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background-color: #0d0d12;
+  background-color: transparent;
   color: #fff;
   font-family: 'Inter', sans-serif;
-  overflow: hidden;
 }
 
 .header {
-  padding: 2rem;
+  padding: 4rem 2rem 2rem 2rem;
   text-align: center;
   z-index: 10;
 }
@@ -306,7 +305,6 @@ button.primary, button.active {
   display: flex;
   justify-content: center;
   align-items: center;
-  overflow: auto;
   padding: 1rem;
 }
 
