@@ -162,8 +162,14 @@ const updateSpeed = (newSpeed: number) => {
   }
 };
 
+const step = () => {
+  if (isRunning.value) stopGame();
+  runSimulation();
+};
+
 onMounted(() => {
-  draw();
+  randomizeGrid();
+  startGame();
 });
 
 onUnmounted(() => {
@@ -183,15 +189,16 @@ watch(speed, () => {
     <div class="header">
       <h1>Conway's Game of Life</h1>
       <div class="controls">
-        <button v-if="!isRunning" @click="startGame" class="primary">Start</button>
-        <button v-else @click="stopGame">Stop</button>
-        <button @click="clearGrid">Clear</button>
-        <button @click="randomizeGrid">Randomize</button>
+        <button v-if="!isRunning" @click="startGame" class="primary">Play</button>
+        <button v-else @click="stopGame">Pause</button>
+        <button @click="step">Step</button>
+        <button @click="randomizeGrid">Shuffle</button>
+        <button @click="clearGrid">Reset</button>
         <button
           @click="isRandomActive = !isRandomActive"
           :class="{ active: isRandomActive }"
         >
-          Random Mutation: {{ isRandomActive ? 'ON' : 'OFF' }}
+          Mutation: {{ isRandomActive ? 'ON' : 'OFF' }}
         </button>
       </div>
     </div>
