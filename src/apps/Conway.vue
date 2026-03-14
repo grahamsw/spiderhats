@@ -14,7 +14,7 @@ const isRunning = ref(false);
 const speed = ref(50); // ms
 const intervalId = ref<number | null>(null);
 
-const isRandomActive = ref(false);
+const isRandomActive = ref(true);
 const mutationInterval = ref(10); // generations
 const generationCount = ref(0);
 
@@ -136,13 +136,6 @@ const stopGame = () => {
   }
 };
 
-const clearGrid = () => {
-  stopGame();
-  grid.value = createEmptyGrid();
-  generationCount.value = 0;
-  draw();
-};
-
 const randomizeGrid = () => {
   stopGame();
   const newGrid = createEmptyGrid();
@@ -154,6 +147,11 @@ const randomizeGrid = () => {
   draw();
 };
 
+const restartGame = () => {
+  randomizeGrid();
+  startGame();
+};
+
 const updateSpeed = (newSpeed: number) => {
   speed.value = newSpeed;
   if (isRunning.value) {
@@ -162,14 +160,8 @@ const updateSpeed = (newSpeed: number) => {
   }
 };
 
-const step = () => {
-  if (isRunning.value) stopGame();
-  runSimulation();
-};
-
 onMounted(() => {
-  randomizeGrid();
-  startGame();
+  restartGame();
 });
 
 onUnmounted(() => {
@@ -189,11 +181,7 @@ watch(speed, () => {
     <div class="header">
       <h1>Conway's Game of Life</h1>
       <div class="controls">
-        <button v-if="!isRunning" @click="startGame" class="primary">Play</button>
-        <button v-else @click="stopGame">Pause</button>
-        <button @click="step">Step</button>
-        <button @click="randomizeGrid">Shuffle</button>
-        <button @click="clearGrid">Reset</button>
+        <button @click="restartGame" class="primary">Restart</button>
         <button
           @click="isRandomActive = !isRandomActive"
           :class="{ active: isRandomActive }"
