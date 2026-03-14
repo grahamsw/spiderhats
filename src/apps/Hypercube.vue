@@ -269,6 +269,50 @@ const handleMouseMove = (e: MouseEvent) => {
 
 const handleMouseUp = () => { isDragging = false }
 
+const handleTouchStart = (e: TouchEvent) => {
+    if (e.touches.length > 0) {
+        isDragging = true
+        // Use the first touch as the reference point for deltas
+        previousMousePosition = { x: e.touches[0].clientX, y: e.touches[0].clientY }
+    }
+}
+
+const handleTouchMove = (e: TouchEvent) => {
+    if (isDragging && e.touches.length > 0) {
+        const touch = e.touches[0]
+        let deltaX = touch.clientX - previousMousePosition.x
+        let deltaY = touch.clientY - previousMousePosition.y
+        const speed = 0.005
+        
+        // Multi-touch rotation mapping:
+        // 1 finger -> Drag (XY/YZ)
+        // 2 fingers -> Shift+Drag (XW/YW)
+        // 3 fingers -> Alt+Drag (XZ/ZW)
+        if (e.touches.length === 2 || e.shiftKey) {
+            angles[2] += deltaX * speed
+            angles[4] += deltaY * speed
+        } else if (e.touches.length >= 3 || e.altKey) {
+            angles[1] += deltaX * speed
+            angles[5] += deltaY * speed
+        } else {
+            angles[0] += deltaX * speed
+            angles[3] += deltaY * speed
+        }
+        
+        previousMousePosition = { x: touch.clientX, y: touch.clientY }
+        if (e.cancelable) e.preventDefault()
+    }
+}
+
+const handleTouchEnd = (e: TouchEvent) => {
+    if (e.touches.length > 0) {
+        // If fingers remain, update the reference point to the new first touch
+        previousMousePosition = { x: e.touches[0].clientX, y: e.touches[0].clientY }
+    } else {
+        isDragging = false
+    }
+}
+
 onMounted(() => {
     if (canvasRef.value) {
         ctx = canvasRef.value.getContext('2d')
@@ -276,6 +320,9 @@ onMounted(() => {
         window.addEventListener('resize', resize)
         window.addEventListener('mouseup', handleMouseUp)
         window.addEventListener('mousemove', handleMouseMove)
+        window.addEventListener('touchend', handleTouchEnd)
+        window.addEventListener('touchcancel', handleTouchEnd)
+        window.addEventListener('touchmove', handleTouchMove, { passive: false })
         draw()
     }
 })
@@ -284,6 +331,9 @@ onUnmounted(() => {
     window.removeEventListener('resize', resize)
     window.removeEventListener('mouseup', handleMouseUp)
     window.removeEventListener('mousemove', handleMouseMove)
+    window.removeEventListener('touchend', handleTouchEnd)
+    window.removeEventListener('touchcancel', handleTouchEnd)
+    window.removeEventListener('touchmove', handleTouchMove)
     cancelAnimationFrame(animationFrameId)
 })
 
@@ -331,7 +381,7 @@ watch(showStereo, (val) => { if (val) showColor.value = false })
             </div>
         </div>
     </div>
-    <canvas ref="canvasRef" @mousedown="handleMouseDown"></canvas>
+    <canvas ref="canvasRef" @mousedown="handleMouseDown" @touchstart="handleTouchStart"></canvas>
   </div>
 </template>
 
@@ -343,6 +393,7 @@ watch(showStereo, (val) => { if (val) showColor.value = false })
     background-color: #050510;
     position: relative;
     cursor: grab;
+    touch-action: none;
 }
 
 .hypercube-container:active {
@@ -353,6 +404,7 @@ canvas {
     display: block;
     width: 100%;
     height: 100%;
+    touch-action: none;
 }
 
 #ui {
