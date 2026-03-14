@@ -39,8 +39,8 @@ const siteStore = useSiteStore()
   top: 0;
   height: 100vh;
   width: 50px;
-  background: #fff;
-  border-right: 1px solid #eee;
+  background: #111;
+  border-right: 1px solid #222;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -52,7 +52,7 @@ const siteStore = useSiteStore()
 
 .side-nav:hover {
   width: 200px;
-  box-shadow: 2px 0 10px rgba(0,0,0,0.05);
+  box-shadow: 2px 0 20px rgba(0,0,0,0.4);
 }
 
 .nav-links {
@@ -66,7 +66,7 @@ const siteStore = useSiteStore()
   display: flex;
   align-items: center;
   text-decoration: none;
-  color: #333;
+  color: #888;
   margin-bottom: 1.5rem;
   width: 100%;
   white-space: nowrap;
@@ -76,13 +76,13 @@ const siteStore = useSiteStore()
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #ccc;
+  background: #333;
   flex-shrink: 0;
   transition: background 0.3s;
 }
 
 .nav-item.router-link-active .dot {
-  background: #000;
+  background: #00ffcc;
 }
 
 .label {
@@ -100,20 +100,20 @@ const siteStore = useSiteStore()
 .divider {
   width: 100%;
   height: 1px;
-  background: #eee;
+  background: #222;
   margin: 1rem 0;
 }
 
 .admin-link {
   padding: 0 1rem;
   text-decoration: none;
-  color: #bbb;
+  color: #444;
   font-family: 'Roboto Mono', monospace;
   font-size: 0.7rem;
   transition: color 0.2s;
 }
 
 .admin-link:hover {
-  color: #333;
+  color: #888;
 }
 </style>

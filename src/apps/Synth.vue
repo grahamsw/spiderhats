@@ -1,5 +1,5 @@
 <template>
-  <div class="home-container my-app-dark">
+  <div class="home-container">
     <div class="panels-wrapper">
 
       <!-- Synth Panel -->
@@ -347,18 +347,18 @@ let vibratoEffect: any = null
 
 const initAudio = async () => {
   if (!polySynth) {
+    console.log('Initializing audio engine...')
     // 1. Outputs
     masterVolume = new Tone.Volume(volume.value).toDestination()
-    fxChannel = new Tone.Channel()
+    fxChannel = new Tone.Channel().connect(masterVolume)
 
     // 2. Effects
     reverbEffect = new Tone.Reverb({
       decay: 3,
       wet: reverbMix.value
     })
-    await reverbEffect.ready
+    // Don't await ready here to avoid blocking initialization
 
-    // Manual Tremolo using Gain and LFO
     tremoloGain = new Tone.Gain(1)
     tremoloLFO = new Tone.LFO({
       frequency: tremoloRate.value,
@@ -368,7 +368,6 @@ const initAudio = async () => {
     }).start()
     tremoloLFO.connect(tremoloGain.gain)
 
-    // Using Tone.Vibrato effect works better with PolySynth than manually wiring an LFO to detune
     vibratoEffect = new Tone.Vibrato({
       maxDelay: 0.005,
       frequency: vibratoRate.value,
@@ -376,66 +375,71 @@ const initAudio = async () => {
       type: 'sine'
     })
 
-    fxChannel.connect(masterVolume)
+    // Create a shared effects chain
+    // Vibrato -> Reverb -> Tremolo -> FX Channel
+    vibratoEffect.chain(reverbEffect, tremoloGain, fxChannel)
 
     // 3. Polyphonic Synths
-    polySynth = new Tone.PolySynth(Tone.Synth, {
-      oscillator: {
-        type: osc1Waveform.value === 'pulse' ? 'pulse' : (osc1Waveform.value as any),
-        ...(osc1Waveform.value === 'pulse' && { width: osc1PulseWidth.value })
-      },
+    const commonSynthParams = {
       envelope: {
         attack: envAttack.value,
         decay: envDecay.value,
         sustain: envSustain.value,
         release: envRelease.value
+      }
+    }
+
+    polySynth = new Tone.PolySynth(Tone.Synth, {
+      ...commonSynthParams,
+      oscillator: {
+        type: osc1Waveform.value === 'pulse' ? 'pulse' : (osc1Waveform.value as any),
+        ...(osc1Waveform.value === 'pulse' && { width: osc1PulseWidth.value })
       }
     })
 
     polySynth2 = new Tone.PolySynth(Tone.Synth, {
+      ...commonSynthParams,
+      detune: osc2Detune.value,
       oscillator: {
         type: osc2Waveform.value === 'pulse' ? 'pulse' : (osc2Waveform.value as any),
         ...(osc2Waveform.value === 'pulse' && { width: osc2PulseWidth.value })
-      },
-      envelope: {
-        attack: envAttack.value,
-        decay: envDecay.value,
-        sustain: envSustain.value,
-        release: envRelease.value
       }
     })
 
-    // Set initial detune for synth 2
-    polySynth2.set({ detune: osc2Detune.value })
-
-    // 4. Routing: Synths -> Vibrato -> Reverb -> Tremolo -> Output
-    polySynth.chain(vibratoEffect, reverbEffect, tremoloGain, fxChannel)
-    polySynth2.chain(vibratoEffect, reverbEffect, tremoloGain, fxChannel)
+    // Connect both synths to the start of the effect chain
+    polySynth.connect(vibratoEffect)
+    polySynth2.connect(vibratoEffect)
+    
+    console.log('Audio engine initialized.')
   }
 }
 
 // --- Interaction & Handlers ---
 
 const playNote = async (note: string) => {
-  await Tone.start()
-  await initAudio()
+  try {
+    await Tone.start()
+    await initAudio()
 
-  if (!activeNotes.value.has(note)) {
-    activeNotes.value.add(note)
-    polySynth.triggerAttack(note)
-    polySynth2.triggerAttack(note)
+    if (!activeNotes.value.has(note)) {
+      activeNotes.value.add(note)
+      if (polySynth && polySynth2) {
+        polySynth.triggerAttack(note)
+        polySynth2.triggerAttack(note)
+      } else {
+        console.error('Synths not initialized')
+      }
+    }
+  } catch (err) {
+    console.error('Audio playback error:', err)
   }
 }
 
 const stopNote = (note: string) => {
   if (activeNotes.value.has(note)) {
     activeNotes.value.delete(note)
-    if (polySynth) {
-      polySynth.triggerRelease(note)
-    }
-    if (polySynth2) {
-      polySynth2.triggerRelease(note)
-    }
+    polySynth?.triggerRelease(note)
+    polySynth2?.triggerRelease(note)
   }
 }
 
@@ -560,7 +564,7 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 4rem 2rem;
+  padding: 10rem 2rem 4rem 2rem;
   background-color: transparent;
 }
 
@@ -582,8 +586,38 @@ onUnmounted(() => {
 
 .control-panel {
   flex: 1 1 320px;
-  background: transparent !important;
+  background: #1a1a24 !important; /* Force a dark background for the cards */
   border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.5) !important;
+}
+
+:deep(.p-card), 
+:deep(.p-card-body),
+:deep(.p-card-content) {
+  background: transparent !important;
+  color: #fff !important;
+}
+
+/* Force white background for SelectButton and ensure text visibility */
+:deep(.p-selectbutton) {
+  background: #fff !important;
+  border-radius: 6px !important;
+  padding: 2px !important;
+  border: 1px solid #ccc !important;
+  overflow: hidden;
+}
+
+:deep(.p-selectbutton .p-button) {
+  background: transparent !important;
+  border: none !important;
+  color: #333 !important;
+  font-weight: 600 !important;
+  padding: 0.5rem 1rem !important;
+}
+
+:deep(.p-selectbutton .p-button.p-highlight) {
+  background: #00ffcc !important;
+  color: #000 !important;
 }
 
 .synth-panel {
@@ -603,7 +637,18 @@ onUnmounted(() => {
   align-items: center;
   font-size: 1.25rem;
   font-weight: 700;
-  color: #fff;
+  color: #fff !important;
+}
+
+:deep(.p-card-title),
+:deep(.control-label),
+:deep(.control-label-small),
+:deep(label),
+:deep(.value-display),
+:deep(.value-display-small),
+:deep(.mod-title) {
+  color: #fff !important;
+  opacity: 1 !important;
 }
 
 .controls-container {
@@ -635,8 +680,10 @@ onUnmounted(() => {
 .control-label {
   font-size: 0.95rem;
   font-weight: 600;
-  color: #ccc;
+  color: #fff !important;
   text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 1px;
 }
 
 .value-display {
@@ -644,6 +691,43 @@ onUnmounted(() => {
   font-size: 1.25rem;
   font-weight: bold;
   color: var(--p-primary-color);
+}
+
+/* Modulators Specific Styles */
+.mod-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.mod-title {
+  font-size: 1.1rem;
+  margin: 0 0 0.5rem 0;
+  color: #fff !important;
+}
+
+.dials-container-small {
+  display: flex;
+  gap: 2rem;
+  justify-content: center;
+}
+
+.control-label-small {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #fff !important;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.value-display-small {
+  font-family: monospace;
+  font-size: 1rem;
+  font-weight: bold;
+  color: var(--p-primary-color);
+  margin-top: -0.5rem;
 }
 
 /* ADSR Editor Styles */
@@ -679,7 +763,7 @@ onUnmounted(() => {
 
 .adsr-fill {
   fill: var(--p-primary-color);
-  opacity: 0.1;
+  opacity: 0.15;
 }
 
 /* Keyboard Styles */
@@ -696,7 +780,7 @@ onUnmounted(() => {
 
 .key {
   position: relative;
-  border: 1px solid rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(0, 0, 0, 0.3);
   border-radius: 0 0 4px 4px;
   cursor: pointer;
   user-select: none;
@@ -707,7 +791,7 @@ onUnmounted(() => {
 }
 
 .key.white {
-  background-color: #f8f9fa;
+  background-color: #eee;
   flex: 1;
   height: 100%;
   z-index: 1;
@@ -715,14 +799,14 @@ onUnmounted(() => {
 }
 
 .key.white.active {
-  background-color: #e9ecef;
+  background-color: #fff;
 }
 
 .key.black {
-  background-color: #343a40;
+  background-color: #222;
   width: 32px;
   height: 60%;
-  margin-left: -14px;
+  margin-left: -16px;
   margin-right: -14px;
   z-index: 2;
   border-radius: 0 0 4px 4px;
@@ -735,11 +819,11 @@ onUnmounted(() => {
 .key-label {
   font-size: 0.75rem;
   font-weight: bold;
-  color: #adb5bd;
+  color: #666;
   pointer-events: none;
 }
 
 .key-label.black-label {
-  color: #ced4da;
+  color: #999;
 }
 </style>

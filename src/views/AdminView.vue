@@ -50,18 +50,21 @@ li {
 }
 button {
   background: transparent;
-  border: 1px solid #ccc;
+  border: 1px solid #444;
+  color: #aaa;
   padding: 0.5rem 1rem;
   cursor: pointer;
   font-family: inherit;
   transition: all 0.2s;
 }
 button:hover {
-  background: #f0f0f0;
+  background: rgba(255, 255, 255, 0.05);
+  border-color: #666;
+  color: #fff;
 }
 button.active {
-  background: #000;
-  color: #fff;
-  border-color: #000;
+  background: #00ffcc;
+  color: #0d0d12;
+  border-color: #00ffcc;
 }
 </style>
