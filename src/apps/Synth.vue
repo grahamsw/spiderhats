@@ -1,5 +1,5 @@
 <template>
-  <div class="home-container">
+  <div class="home-container my-app-dark">
     <div class="panels-wrapper">
 
       <!-- Synth Panel -->
@@ -348,38 +348,12 @@ let vibratoEffect: any = null
 const initAudio = async () => {
   if (!polySynth) {
     console.log('Initializing audio engine...')
-    // 1. Outputs
+    
+    // 1. Core Output
     masterVolume = new Tone.Volume(volume.value).toDestination()
     fxChannel = new Tone.Channel().connect(masterVolume)
 
-    // 2. Effects
-    reverbEffect = new Tone.Reverb({
-      decay: 3,
-      wet: reverbMix.value
-    })
-    // Don't await ready here to avoid blocking initialization
-
-    tremoloGain = new Tone.Gain(1)
-    tremoloLFO = new Tone.LFO({
-      frequency: tremoloRate.value,
-      type: 'triangle',
-      min: 1 - (tremoloDepth.value / 100),
-      max: 1
-    }).start()
-    tremoloLFO.connect(tremoloGain.gain)
-
-    vibratoEffect = new Tone.Vibrato({
-      maxDelay: 0.005,
-      frequency: vibratoRate.value,
-      depth: vibratoDepth.value / 100,
-      type: 'sine'
-    })
-
-    // Create a shared effects chain
-    // Vibrato -> Reverb -> Tremolo -> FX Channel
-    vibratoEffect.chain(reverbEffect, tremoloGain, fxChannel)
-
-    // 3. Polyphonic Synths
+    // 2. Initializing Synths
     const commonSynthParams = {
       envelope: {
         attack: envAttack.value,
@@ -395,7 +369,7 @@ const initAudio = async () => {
         type: osc1Waveform.value === 'pulse' ? 'pulse' : (osc1Waveform.value as any),
         ...(osc1Waveform.value === 'pulse' && { width: osc1PulseWidth.value })
       }
-    })
+    }).connect(fxChannel)
 
     polySynth2 = new Tone.PolySynth(Tone.Synth, {
       ...commonSynthParams,
@@ -404,11 +378,25 @@ const initAudio = async () => {
         type: osc2Waveform.value === 'pulse' ? 'pulse' : (osc2Waveform.value as any),
         ...(osc2Waveform.value === 'pulse' && { width: osc2PulseWidth.value })
       }
-    })
+    }).connect(fxChannel)
 
-    // Connect both synths to the start of the effect chain
-    polySynth.connect(vibratoEffect)
-    polySynth2.connect(vibratoEffect)
+    // 3. Deferred Effects (Adding them later to ensure core sound works)
+    reverbEffect = new Tone.Reverb({ decay: 3, wet: reverbMix.value })
+    vibratoEffect = new Tone.Vibrato({ frequency: vibratoRate.value, depth: vibratoDepth.value / 100 })
+    
+    tremoloGain = new Tone.Gain(1)
+    tremoloLFO = new Tone.LFO({
+      frequency: tremoloRate.value,
+      min: 1 - (tremoloDepth.value / 100),
+      max: 1
+    }).start()
+    tremoloLFO.connect(tremoloGain.gain)
+
+    // Wire in effects if they are active
+    polySynth.disconnect()
+    polySynth2.disconnect()
+    polySynth.chain(vibratoEffect, reverbEffect, tremoloGain, fxChannel)
+    polySynth2.chain(vibratoEffect, reverbEffect, tremoloGain, fxChannel)
     
     console.log('Audio engine initialized.')
   }
@@ -426,8 +414,6 @@ const playNote = async (note: string) => {
       if (polySynth && polySynth2) {
         polySynth.triggerAttack(note)
         polySynth2.triggerAttack(note)
-      } else {
-        console.error('Synths not initialized')
       }
     }
   } catch (err) {
@@ -504,39 +490,29 @@ const adsrPoints = computed(() => {
   const d = envDecay.value
   const s = envSustain.value
   const r = envRelease.value
-
-  // We mock the sustain duration to 1 second for visual purposes
   const sustainWidth = 1 
-  const totalTime = a + d + sustainWidth + r || 0.001 // Prevent division by zero
-
-  // Coordinates for the SVG polyline (0 to 100 scale, Y is inverted for SVG)
-  const p1 = `0,100` // Start
-  const p2 = `${(a / totalTime) * 100},0` // Peak of attack
-  const p3 = `${((a + d) / totalTime) * 100},${100 - (s * 100)}` // End of decay / start of sustain
-  const p4 = `${((a + d + sustainWidth) / totalTime) * 100},${100 - (s * 100)}` // End of sustain
-  const p5 = `100,100` // End of release
-
+  const totalTime = a + d + sustainWidth + r || 0.001
+  const p1 = `0,100`
+  const p2 = `${(a / totalTime) * 100},0`
+  const p3 = `${((a + d) / totalTime) * 100},${100 - (s * 100)}`
+  const p4 = `${((a + d + sustainWidth) / totalTime) * 100},${100 - (s * 100)}`
+  const p5 = `100,100`
   return `${p1} ${p2} ${p3} ${p4} ${p5}`
 })
 
 const adsrPolygonPoints = computed(() => {
-  // Close the shape for the fill
   return `${adsrPoints.value} 0,100`
 })
 
 const handleKeyDown = (e: KeyboardEvent) => {
-  if (e.repeat) return; // Ignore hold
+  if (e.repeat) return;
   const note = keyToNoteMap[e.key.toLowerCase()];
-  if (note) {
-    playNote(note);
-  }
+  if (note) playNote(note);
 }
 
 const handleKeyUp = (e: KeyboardEvent) => {
   const note = keyToNoteMap[e.key.toLowerCase()];
-  if (note) {
-    stopNote(note);
-  }
+  if (note) stopNote(note);
 }
 
 onMounted(() => {
@@ -586,19 +562,12 @@ onUnmounted(() => {
 
 .control-panel {
   flex: 1 1 320px;
-  background: #1a1a24 !important; /* Force a dark background for the cards */
+  background: #1a1a24 !important;
   border: 1px solid rgba(255, 255, 255, 0.1) !important;
   box-shadow: 0 10px 30px rgba(0,0,0,0.5) !important;
 }
 
-:deep(.p-card), 
-:deep(.p-card-body),
-:deep(.p-card-content) {
-  background: transparent !important;
-  color: #fff !important;
-}
-
-/* Force white background for SelectButton and ensure text visibility */
+/* Fix for SelectButton backgrounds */
 :deep(.p-selectbutton) {
   background: #fff !important;
   border-radius: 6px !important;
@@ -640,7 +609,9 @@ onUnmounted(() => {
   color: #fff !important;
 }
 
+/* Force all text elements inside the synth to be white */
 :deep(.p-card-title),
+:deep(.p-card-content),
 :deep(.control-label),
 :deep(.control-label-small),
 :deep(label),
@@ -806,7 +777,7 @@ onUnmounted(() => {
   background-color: #222;
   width: 32px;
   height: 60%;
-  margin-left: -16px;
+  margin-left: -14px;
   margin-right: -14px;
   z-index: 2;
   border-radius: 0 0 4px 4px;
