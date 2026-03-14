@@ -1,29 +1,282 @@
+<template>
+  <div class="home-container my-app-dark">
+    <div class="panels-wrapper">
+
+      <!-- Synth Panel -->
+      <Card class="control-panel synth-panel">
+        <template #title>
+          <div class="panel-title">
+            <i class="pi pi-wave-pulse" style="margin-right: 0.5rem"></i>
+            Polyphonic Synthesizer
+          </div>
+        </template>
+        <template #content>
+          <div class="controls-container">
+
+            <!-- Oscillator 1 -->
+            <div class="control-group">
+              <label class="control-label">Oscillator 1 Waveform</label>
+              <SelectButton
+                v-model="osc1Waveform"
+                :options="waveforms"
+                aria-labelledby="basic"
+                @change="updateSynthParams"
+                class="waveform-selector"
+              />
+            </div>
+
+            <div v-if="osc1Waveform === 'pulse'" class="knob-group" style="margin-top: 0.5rem;">
+              <label for="pw-knob-1" class="control-label">Pulse Width 1</label>
+              <Knob
+                v-model="osc1PulseWidth"
+                :min="0"
+                :max="1"
+                :step="0.01"
+                :size="80"
+                id="pw-knob-1"
+                @change="updateSynthParams"
+              />
+              <span class="value-display">{{ osc1PulseWidth.toFixed(2) }}</span>
+            </div>
+
+            <Divider />
+
+            <!-- Oscillator 2 -->
+            <div class="control-group">
+              <label class="control-label">Oscillator 2 Waveform</label>
+              <SelectButton
+                v-model="osc2Waveform"
+                :options="waveforms"
+                aria-labelledby="basic"
+                @change="updateSynthParams"
+                class="waveform-selector"
+              />
+            </div>
+
+            <div class="dials-container-small" style="margin-top: 0.5rem;">
+              <div v-if="osc2Waveform === 'pulse'" class="knob-group">
+                <label for="pw-knob-2" class="control-label-small">Pulse Width 2</label>
+                <Knob
+                  v-model="osc2PulseWidth"
+                  :min="0"
+                  :max="1"
+                  :step="0.01"
+                  :size="60"
+                  id="pw-knob-2"
+                  @change="updateSynthParams"
+                />
+                <span class="value-display-small">{{ osc2PulseWidth.toFixed(2) }}</span>
+              </div>
+              <div class="knob-group">
+                <label for="detune-knob-2" class="control-label-small">Osc 2 Detune (Cents)</label>
+                <Knob
+                  v-model="osc2Detune"
+                  :min="-100"
+                  :max="100"
+                  :step="1"
+                  :size="60"
+                  id="detune-knob-2"
+                  @change="updateSynthParams"
+                />
+                <span class="value-display-small">{{ osc2Detune }} c</span>
+              </div>
+            </div>
+
+            <Divider />
+
+            <!-- ADSR Envelope Editor -->
+            <div class="control-group">
+              <label class="control-label">ADSR Envelope Editor</label>
+
+              <!-- Visualizer -->
+              <div class="adsr-visualizer">
+                <svg viewBox="0 0 100 100" preserveAspectRatio="none" class="adsr-svg">
+                  <polygon :points="adsrPolygonPoints" class="adsr-fill" />
+                  <polyline :points="adsrPoints" class="adsr-line" />
+                </svg>
+              </div>
+
+              <!-- Controls -->
+              <div class="adsr-container">
+                <div class="knob-group-small">
+                  <label class="control-label-small">Attack</label>
+                  <Knob v-model="envAttack" :min="0" :max="2" :step="0.01" :size="60" @change="updateSynthParams" />
+                  <span class="value-display-small">{{ envAttack.toFixed(2) }}s</span>
+                </div>
+                <div class="knob-group-small">
+                  <label class="control-label-small">Decay</label>
+                  <Knob v-model="envDecay" :min="0" :max="2" :step="0.01" :size="60" @change="updateSynthParams" />
+                  <span class="value-display-small">{{ envDecay.toFixed(2) }}s</span>
+                </div>
+                <div class="knob-group-small">
+                  <label class="control-label-small">Sustain</label>
+                  <Knob v-model="envSustain" :min="0" :max="1" :step="0.01" :size="60" @change="updateSynthParams" />
+                  <span class="value-display-small">{{ envSustain.toFixed(2) }}</span>
+                </div>
+                <div class="knob-group-small">
+                  <label class="control-label-small">Release</label>
+                  <Knob v-model="envRelease" :min="0" :max="5" :step="0.01" :size="60" @change="updateSynthParams" />
+                  <span class="value-display-small">{{ envRelease.toFixed(2) }}s</span>
+                </div>
+              </div>
+            </div>
+
+            <Divider />
+
+            <!-- Interactive Keyboard -->
+            <div class="control-group">
+               <label class="control-label">Keyboard (Click or Touch)</label>
+               <div class="keyboard">
+                 <div
+                   v-for="note in pianoKeys"
+                   :key="note.note"
+                   :class="['key', note.type, { active: activeNotes.has(note.note) }]"
+                   @mousedown="playNote(note.note)"
+                   @mouseup="stopNote(note.note)"
+                   @mouseleave="stopNote(note.note)"
+                   @touchstart.prevent="playNote(note.note)"
+                   @touchend.prevent="stopNote(note.note)"
+                   @touchcancel.prevent="stopNote(note.note)"
+                 >
+                   <span class="key-label" v-if="note.type === 'white'">{{ note.keyMapping.toUpperCase() }}</span>
+                   <span class="key-label black-label" v-if="note.type === 'black'">{{ note.keyMapping.toUpperCase() }}</span>
+                 </div>
+               </div>
+            </div>
+
+          </div>
+        </template>
+      </Card>
+
+      <!-- Modulators Panel -->
+      <Card class="control-panel modulators-panel">
+        <template #title>
+          <div class="panel-title">
+            <i class="pi pi-bolt" style="margin-right: 0.5rem"></i>
+            Modulators (LFOs)
+          </div>
+        </template>
+        <template #content>
+          <div class="controls-container">
+
+            <!-- Vibrato (Pitch Mod) -->
+            <div class="mod-section">
+              <h3 class="mod-title">Vibrato (Pitch)</h3>
+              <div class="dials-container-small">
+                <div class="knob-group">
+                  <label class="control-label-small">Rate</label>
+                  <Knob v-model="vibratoRate" :min="0" :max="20" :step="0.1" :size="80" @change="updateVibrato" />
+                  <span class="value-display-small">{{ vibratoRate.toFixed(1) }} Hz</span>
+                </div>
+                <div class="knob-group">
+                  <label class="control-label-small">Depth</label>
+                  <Knob v-model="vibratoDepth" :min="0" :max="100" :size="80" @change="updateVibrato" />
+                  <span class="value-display-small">{{ vibratoDepth }} %</span>
+                </div>
+              </div>
+            </div>
+
+            <Divider />
+
+            <!-- Tremolo (Amp Mod) -->
+            <div class="mod-section">
+              <h3 class="mod-title">Tremolo (Amp)</h3>
+              <div class="dials-container-small">
+                <div class="knob-group">
+                  <label class="control-label-small">Rate</label>
+                  <Knob v-model="tremoloRate" :min="0" :max="20" :step="0.1" :size="80" @change="updateTremolo" />
+                  <span class="value-display-small">{{ tremoloRate.toFixed(1) }} Hz</span>
+                </div>
+                <div class="knob-group">
+                  <label class="control-label-small">Depth</label>
+                  <Knob v-model="tremoloDepth" :min="0" :max="100" :size="80" @change="updateTremolo" />
+                  <span class="value-display-small">{{ tremoloDepth }} %</span>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </template>
+      </Card>
+
+      <!-- Effects Panel -->
+      <Card class="control-panel effects-panel">
+        <template #title>
+          <div class="panel-title">
+            <i class="pi pi-sliders-h" style="margin-right: 0.5rem"></i>
+            Effects Channel
+          </div>
+        </template>
+        <template #content>
+          <div class="controls-container">
+
+            <div class="knob-group">
+              <label for="vol-knob" class="control-label">Master Volume (dB)</label>
+              <Knob
+                v-model="volume"
+                :min="-60"
+                :max="0"
+                :size="120"
+                id="vol-knob"
+                @change="updateVolume"
+              />
+              <span class="value-display">{{ volume }}</span>
+            </div>
+
+            <Divider />
+
+            <div class="control-group">
+              <label for="reverb-slider" class="control-label">
+                Reverb Mix: {{ (reverbMix * 100).toFixed(0) }}%
+              </label>
+              <Slider
+                v-model="reverbMix"
+                :min="0"
+                :max="1"
+                :step="0.01"
+                id="reverb-slider"
+                @change="updateReverb"
+                style="width: 80%; max-width: 250px;"
+              />
+            </div>
+
+          </div>
+        </template>
+      </Card>
+
+    </div>
+  </div>
+</template>
+
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import * as Tone from 'tone'
 
+import Card from 'primevue/card'
+import Slider from 'primevue/slider'
+import Knob from 'primevue/knob'
+import Divider from 'primevue/divider'
+import SelectButton from 'primevue/selectbutton'
+
 // --- State ---
 const route = useRoute()
 const router = useRouter()
 
-const parseNum = (val: any, defaultVal: number) => {
-  const parsed = parseFloat(val)
-  return isNaN(parsed) ? defaultVal : parsed
-}
-const parseStr = (val: any, defaultVal: string) => val ? val : defaultVal
+const parseNum = (val: any, defaultVal: number) => val !== undefined && val !== null && !isNaN(parseFloat(val)) ? parseFloat(val) : defaultVal;
+const parseStr = (val: any, defaultVal: string) => val ? val : defaultVal;
 
 const volume = ref(parseNum(route.query.vol, -10))
 const reverbMix = ref(parseNum(route.query.rev, 0.2))
 
-const osc1Waveform = ref(parseStr(route.query.o1w, 'sine') as any)
+const osc1Waveform = ref(parseStr(route.query.o1w, 'sine'))
 const osc1PulseWidth = ref(parseNum(route.query.o1pw, 0.5))
 
-const osc2Waveform = ref(parseStr(route.query.o2w, 'triangle') as any)
+const osc2Waveform = ref(parseStr(route.query.o2w, 'sine'))
 const osc2PulseWidth = ref(parseNum(route.query.o2pw, 0.5))
-const osc2Detune = ref(parseNum(route.query.o2d, 12)) // Cents
+const osc2Detune = ref(parseNum(route.query.o2d, 10)) // Cents
 
-const waveforms = ['sine', 'triangle', 'sawtooth', 'pulse']
+const waveforms = ref(['sine', 'triangle', 'sawtooth', 'pulse'])
 
 const vibratoRate = ref(parseNum(route.query.vr, 5))
 const vibratoDepth = ref(parseNum(route.query.vd, 0)) // 0 to 100 %
@@ -37,7 +290,7 @@ const envRelease = ref(parseNum(route.query.er, 1))
 
 const activeNotes = ref(new Set<string>())
 
-// --- Sync to URL ---
+// Synchronize state changes to URL
 watch([volume, reverbMix, osc1Waveform, osc1PulseWidth, osc2Waveform, osc2PulseWidth, osc2Detune, vibratoRate, vibratoDepth, tremoloRate, tremoloDepth, envAttack, envDecay, envSustain, envRelease], () => {
   router.replace({
     query: {
@@ -60,36 +313,52 @@ watch([volume, reverbMix, osc1Waveform, osc1PulseWidth, osc2Waveform, osc2PulseW
   }).catch(() => {})
 }, { deep: true })
 
-// --- Keyboard ---
+// --- Keyboard Definition ---
 const pianoKeys = [
-  { note: 'C4', key: 'a' }, { note: 'C#4', key: 'w' }, { note: 'D4', key: 's' },
-  { note: 'D#4', key: 'e' }, { note: 'E4', key: 'd' }, { note: 'F4', key: 'f' },
-  { note: 'F#4', key: 't' }, { note: 'G4', key: 'g' }, { note: 'G#4', key: 'y' },
-  { note: 'A4', key: 'h' }, { note: 'A#4', key: 'u' }, { note: 'B4', key: 'j' },
-  { note: 'C5', key: 'k' }
+  { note: 'C4', name: 'C', keyMapping: 'a', type: 'white' as const },
+  { note: 'C#4', name: 'C#', keyMapping: 'w', type: 'black' as const },
+  { note: 'D4', name: 'D', keyMapping: 's', type: 'white' as const },
+  { note: 'D#4', name: 'D#', keyMapping: 'e', type: 'black' as const },
+  { note: 'E4', name: 'E', keyMapping: 'd', type: 'white' as const },
+  { note: 'F4', name: 'F', keyMapping: 'f', type: 'white' as const },
+  { note: 'F#4', name: 'F#', keyMapping: 't', type: 'black' as const },
+  { note: 'G4', name: 'G', keyMapping: 'g', type: 'white' as const },
+  { note: 'G#4', name: 'G#', keyMapping: 'y', type: 'black' as const },
+  { note: 'A4', name: 'A', keyMapping: 'h', type: 'white' as const },
+  { note: 'A#4', name: 'A#', keyMapping: 'u', type: 'black' as const },
+  { note: 'B4', name: 'B', keyMapping: 'j', type: 'white' as const },
+  { note: 'C5', name: 'C', keyMapping: 'k', type: 'white' as const },
 ]
 
-const keyToNoteMap = pianoKeys.reduce((acc, k) => {
-  acc[k.key] = k.note
-  return acc
-}, {} as Record<string, string>)
+const keyToNoteMap = pianoKeys.reduce((acc, key) => {
+  acc[key.keyMapping] = key.note;
+  return acc;
+}, {} as Record<string, string>);
 
-// --- Tone.js ---
-let polySynth: Tone.PolySynth | null = null
-let polySynth2: Tone.PolySynth | null = null
-let masterVolume: Tone.Volume | null = null
-let reverbEffect: Tone.Reverb | null = null
-let tremoloGain: Tone.Gain | null = null
-let tremoloLFO: Tone.LFO | null = null
-let vibratoEffect: Tone.Vibrato | null = null
+// --- Tone.js Audio Nodes ---
+let polySynth: any = null
+let polySynth2: any = null
+let fxChannel: any = null
+let masterVolume: any = null
+let reverbEffect: any = null
+let tremoloGain: any = null
+let tremoloLFO: any = null
+let vibratoEffect: any = null
 
 const initAudio = async () => {
   if (!polySynth) {
+    // 1. Outputs
     masterVolume = new Tone.Volume(volume.value).toDestination()
-    
-    reverbEffect = new Tone.Reverb({ decay: 3, wet: reverbMix.value })
+    fxChannel = new Tone.Channel()
+
+    // 2. Effects
+    reverbEffect = new Tone.Reverb({
+      decay: 3,
+      wet: reverbMix.value
+    })
     await reverbEffect.ready
 
+    // Manual Tremolo using Gain and LFO
     tremoloGain = new Tone.Gain(1)
     tremoloLFO = new Tone.LFO({
       frequency: tremoloRate.value,
@@ -99,309 +368,426 @@ const initAudio = async () => {
     }).start()
     tremoloLFO.connect(tremoloGain.gain)
 
+    // Using Tone.Vibrato effect works better with PolySynth than manually wiring an LFO to detune
     vibratoEffect = new Tone.Vibrato({
+      maxDelay: 0.005,
       frequency: vibratoRate.value,
       depth: vibratoDepth.value / 100,
+      type: 'sine'
     })
 
-    const commonParams = {
+    fxChannel.connect(masterVolume)
+
+    // 3. Polyphonic Synths
+    polySynth = new Tone.PolySynth(Tone.Synth, {
+      oscillator: {
+        type: osc1Waveform.value === 'pulse' ? 'pulse' : (osc1Waveform.value as any),
+        ...(osc1Waveform.value === 'pulse' && { width: osc1PulseWidth.value })
+      },
       envelope: {
         attack: envAttack.value,
         decay: envDecay.value,
         sustain: envSustain.value,
         release: envRelease.value
       }
-    }
-
-    polySynth = new Tone.PolySynth(Tone.Synth, {
-      ...commonParams,
-      oscillator: { 
-        type: osc1Waveform.value === 'pulse' ? 'pulse' : (osc1Waveform.value as any),
-        ...(osc1Waveform.value === 'pulse' && { width: osc1PulseWidth.value })
-      }
     })
 
     polySynth2 = new Tone.PolySynth(Tone.Synth, {
-      ...commonParams,
-      detune: osc2Detune.value,
-      oscillator: { 
+      oscillator: {
         type: osc2Waveform.value === 'pulse' ? 'pulse' : (osc2Waveform.value as any),
         ...(osc2Waveform.value === 'pulse' && { width: osc2PulseWidth.value })
+      },
+      envelope: {
+        attack: envAttack.value,
+        decay: envDecay.value,
+        sustain: envSustain.value,
+        release: envRelease.value
       }
     })
 
-    polySynth.chain(vibratoEffect, reverbEffect, tremoloGain, masterVolume)
-    polySynth2.chain(vibratoEffect, reverbEffect, tremoloGain, masterVolume)
+    // Set initial detune for synth 2
+    polySynth2.set({ detune: osc2Detune.value })
+
+    // 4. Routing: Synths -> Vibrato -> Reverb -> Tremolo -> Output
+    polySynth.chain(vibratoEffect, reverbEffect, tremoloGain, fxChannel)
+    polySynth2.chain(vibratoEffect, reverbEffect, tremoloGain, fxChannel)
   }
 }
+
+// --- Interaction & Handlers ---
 
 const playNote = async (note: string) => {
   await Tone.start()
   await initAudio()
+
   if (!activeNotes.value.has(note)) {
     activeNotes.value.add(note)
-    polySynth?.triggerAttack(note)
-    polySynth2?.triggerAttack(note)
+    polySynth.triggerAttack(note)
+    polySynth2.triggerAttack(note)
   }
 }
 
 const stopNote = (note: string) => {
   if (activeNotes.value.has(note)) {
     activeNotes.value.delete(note)
-    polySynth?.triggerRelease(note)
-    polySynth2?.triggerRelease(note)
+    if (polySynth) {
+      polySynth.triggerRelease(note)
+    }
+    if (polySynth2) {
+      polySynth2.triggerRelease(note)
+    }
   }
 }
 
-const updateParams = () => {
-  if (!polySynth) return
-  const env = {
-    attack: envAttack.value,
-    decay: envDecay.value,
-    sustain: envSustain.value,
-    release: envRelease.value
-  }
-  polySynth.set({
-    oscillator: { 
-      type: osc1Waveform.value === 'pulse' ? 'pulse' : (osc1Waveform.value as any),
-      ...(osc1Waveform.value === 'pulse' && { width: osc1PulseWidth.value })
-    },
-    envelope: env
-  })
-  polySynth2?.set({
-    detune: osc2Detune.value,
-    oscillator: { 
-      type: osc2Waveform.value === 'pulse' ? 'pulse' : (osc2Waveform.value as any),
-      ...(osc2Waveform.value === 'pulse' && { width: osc2PulseWidth.value })
-    },
-    envelope: env
-  })
+const updateVolume = () => {
   if (masterVolume) masterVolume.volume.rampTo(volume.value, 0.1)
+}
+
+const updateReverb = () => {
   if (reverbEffect) reverbEffect.wet.value = reverbMix.value
+}
+
+const updateSynthParams = () => {
+  if (polySynth) {
+    polySynth.set({
+      oscillator: {
+        type: osc1Waveform.value === 'pulse' ? 'pulse' : (osc1Waveform.value as any),
+        ...(osc1Waveform.value === 'pulse' && { width: osc1PulseWidth.value })
+      },
+      envelope: {
+        attack: envAttack.value,
+        decay: envDecay.value,
+        sustain: envSustain.value,
+        release: envRelease.value
+      }
+    })
+  }
+  
+  if (polySynth2) {
+    polySynth2.set({
+      detune: osc2Detune.value,
+      oscillator: {
+        type: osc2Waveform.value === 'pulse' ? 'pulse' : (osc2Waveform.value as any),
+        ...(osc2Waveform.value === 'pulse' && { width: osc2PulseWidth.value })
+      },
+      envelope: {
+        attack: envAttack.value,
+        decay: envDecay.value,
+        sustain: envSustain.value,
+        release: envRelease.value
+      }
+    })
+  }
+}
+
+const updateVibrato = () => {
   if (vibratoEffect) {
     vibratoEffect.frequency.value = vibratoRate.value
     vibratoEffect.depth.value = vibratoDepth.value / 100
   }
+}
+
+const updateTremolo = () => {
   if (tremoloLFO) {
     tremoloLFO.frequency.value = tremoloRate.value
     tremoloLFO.min = 1 - (tremoloDepth.value / 100)
   }
 }
 
-watch([volume, reverbMix, osc1Waveform, osc1PulseWidth, osc2Waveform, osc2PulseWidth, osc2Detune, vibratoRate, vibratoDepth, tremoloRate, tremoloDepth, envAttack, envDecay, envSustain, envRelease], updateParams)
-
-// --- Visualizer ---
+// --- ADSR Visualizer Logic ---
 const adsrPoints = computed(() => {
-  const a = envAttack.value, d = envDecay.value, s = envSustain.value, r = envRelease.value
-  const sustainWidth = 1
-  const total = a + d + sustainWidth + r || 0.001
-  return `0,100 ${(a/total)*100},0 ${((a+d)/total)*100},${100-(s*100)} ${((a+d+sustainWidth)/total)*100},${100-(s*100)} 100,100`
+  const a = envAttack.value
+  const d = envDecay.value
+  const s = envSustain.value
+  const r = envRelease.value
+
+  // We mock the sustain duration to 1 second for visual purposes
+  const sustainWidth = 1 
+  const totalTime = a + d + sustainWidth + r || 0.001 // Prevent division by zero
+
+  // Coordinates for the SVG polyline (0 to 100 scale, Y is inverted for SVG)
+  const p1 = `0,100` // Start
+  const p2 = `${(a / totalTime) * 100},0` // Peak of attack
+  const p3 = `${((a + d) / totalTime) * 100},${100 - (s * 100)}` // End of decay / start of sustain
+  const p4 = `${((a + d + sustainWidth) / totalTime) * 100},${100 - (s * 100)}` // End of sustain
+  const p5 = `100,100` // End of release
+
+  return `${p1} ${p2} ${p3} ${p4} ${p5}`
+})
+
+const adsrPolygonPoints = computed(() => {
+  // Close the shape for the fill
+  return `${adsrPoints.value} 0,100`
 })
 
 const handleKeyDown = (e: KeyboardEvent) => {
-  if (e.repeat) return
-  const note = keyToNoteMap[e.key.toLowerCase()]
-  if (note) playNote(note)
+  if (e.repeat) return; // Ignore hold
+  const note = keyToNoteMap[e.key.toLowerCase()];
+  if (note) {
+    playNote(note);
+  }
 }
+
 const handleKeyUp = (e: KeyboardEvent) => {
-  const note = keyToNoteMap[e.key.toLowerCase()]
-  if (note) stopNote(note)
+  const note = keyToNoteMap[e.key.toLowerCase()];
+  if (note) {
+    stopNote(note);
+  }
 }
 
 onMounted(() => {
   window.addEventListener('keydown', handleKeyDown)
   window.addEventListener('keyup', handleKeyUp)
 })
+
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeyDown)
   window.removeEventListener('keyup', handleKeyUp)
-  polySynth?.dispose(); polySynth2?.dispose(); masterVolume?.dispose()
-  reverbEffect?.dispose(); tremoloGain?.dispose(); tremoloLFO?.dispose(); vibratoEffect?.dispose()
+  if (polySynth) polySynth.dispose()
+  if (polySynth2) polySynth2.dispose()
+  if (fxChannel) fxChannel.dispose()
+  if (reverbEffect) reverbEffect.dispose()
+  if (tremoloGain) tremoloGain.dispose()
+  if (tremoloLFO) tremoloLFO.dispose()
+  if (vibratoEffect) vibratoEffect.dispose()
+  if (masterVolume) masterVolume.dispose()
 })
 </script>
 
-<template>
-  <div class="synth-container">
-    <div class="header">
-      <h1>polyphonic synth</h1>
-      <p>Use keys <strong>A-K</strong> and <strong>W-U</strong> to play.</p>
-    </div>
-
-    <div class="panels">
-      <!-- Oscillators -->
-      <div class="panel">
-        <div class="section">
-          <label>oscillator 1</label>
-          <div class="wave-toggle">
-            <button v-for="w in waveforms" :key="w" :class="{ active: osc1Waveform === w }" @click="osc1Waveform = w as any">{{ w }}</button>
-          </div>
-          <div v-if="osc1Waveform === 'pulse'" class="slider-group">
-            <label>width</label>
-            <input type="range" min="0" max="1" step="0.01" v-model.number="osc1PulseWidth">
-          </div>
-        </div>
-        <div class="section">
-          <label>oscillator 2</label>
-          <div class="wave-toggle">
-            <button v-for="w in waveforms" :key="w" :class="{ active: osc2Waveform === w }" @click="osc2Waveform = w as any">{{ w }}</button>
-          </div>
-          <div class="slider-group">
-            <label>detune</label>
-            <input type="range" min="-100" max="100" v-model.number="osc2Detune">
-          </div>
-        </div>
-      </div>
-
-      <!-- ADSR & Effects -->
-      <div class="panel">
-        <div class="section">
-          <label>adsr envelope</label>
-          <div class="adsr-viz">
-            <svg viewBox="0 0 100 100" preserveAspectRatio="none">
-              <polyline :points="adsrPoints" class="adsr-line" />
-            </svg>
-          </div>
-          <div class="grid-controls">
-            <div class="slider-group"><label>A</label><input type="range" min="0" max="2" step="0.01" v-model.number="envAttack"></div>
-            <div class="slider-group"><label>D</label><input type="range" min="0" max="2" step="0.01" v-model.number="envDecay"></div>
-            <div class="slider-group"><label>S</label><input type="range" min="0" max="1" step="0.01" v-model.number="envSustain"></div>
-            <div class="slider-group"><label>R</label><input type="range" min="0" max="5" step="0.01" v-model.number="envRelease"></div>
-          </div>
-        </div>
-        <div class="section">
-          <label>effects</label>
-          <div class="grid-controls">
-            <div class="slider-group"><label>vol</label><input type="range" min="-60" max="0" v-model.number="volume"></div>
-            <div class="slider-group"><label>rev</label><input type="range" min="0" max="1" step="0.01" v-model.number="reverbMix"></div>
-            <div class="slider-group"><label>vib</label><input type="range" min="0" max="100" v-model.number="vibratoDepth"></div>
-            <div class="slider-group"><label>tre</label><input type="range" min="0" max="100" v-model.number="tremoloDepth"></div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Keyboard -->
-    <div class="keyboard">
-      <div 
-        v-for="k in pianoKeys" :key="k.note" 
-        :class="['key', k.note.includes('#') ? 'black' : 'white', { active: activeNotes.has(k.note) }]"
-        @mousedown="playNote(k.note)" @mouseup="stopNote(k.note)" @mouseleave="stopNote(k.note)"
-        @touchstart.prevent="playNote(k.note)" @touchend.prevent="stopNote(k.note)"
-      >
-        <span class="label">{{ k.key }}</span>
-      </div>
-    </div>
-  </div>
-</template>
-
 <style scoped>
-.synth-container {
-  width: 100%;
-  height: 100vh;
+.home-container {
+  min-height: 100vh;
   display: flex;
-  flex-direction: column;
-  background-color: #0d0d12;
-  color: #fff;
-  padding: 2rem;
-  overflow: hidden;
   align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  background-color: #0d0d12;
+}
+
+.panels-wrapper {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2rem;
+  width: 100%;
+  max-width: 1300px;
   justify-content: center;
 }
 
-.header { text-align: center; margin-bottom: 2rem; }
-h1 { font-family: 'Roboto Mono', monospace; color: #00ffcc; text-transform: lowercase; font-weight: 300; margin-bottom: 0.5rem; }
-p { font-size: 0.8rem; color: #666; }
-
-.panels {
-  display: flex;
-  gap: 2rem;
-  max-width: 900px;
-  width: 100%;
-  margin-bottom: 3rem;
+@media (min-width: 1024px) {
+  .panels-wrapper {
+    flex-wrap: nowrap;
+    align-items: stretch;
+  }
 }
 
-.panel {
-  flex: 1;
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid rgba(0, 255, 204, 0.1);
-  padding: 1.5rem;
-  border-radius: 8px;
+.control-panel {
+  flex: 1 1 320px;
+  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+}
+
+.synth-panel {
+  flex: 1.5 1 450px; /* Give the synth panel a bit more room */
+}
+
+.effects-panel {
+  border-top: 4px solid var(--p-primary-color);
+}
+
+.modulators-panel {
+  border-top: 4px solid var(--p-orange-500);
+}
+
+.panel-title {
+  display: flex;
+  align-items: center;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.controls-container {
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
+  margin-top: 1rem;
 }
 
-.section { display: flex; flex-direction: column; gap: 0.75rem; }
-label { font-family: 'Roboto Mono', monospace; font-size: 0.65rem; color: #00ffcc; text-transform: uppercase; letter-spacing: 1px; }
-
-.wave-toggle { display: flex; gap: 4px; }
-.wave-toggle button {
-  flex: 1;
-  background: #1a1a24;
-  border: 1px solid #333;
-  color: #666;
-  padding: 0.4rem;
-  font-size: 0.6rem;
-  cursor: pointer;
-  font-family: 'Roboto Mono', monospace;
-  transition: all 0.2s;
+.dials-container {
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
 }
-.wave-toggle button.active { background: #00ffcc; color: #0d0d12; border-color: #00ffcc; }
 
-.slider-group { display: flex; align-items: center; gap: 1rem; }
-.slider-group label { width: 40px; color: #444; }
-input[type="range"] { flex-grow: 1; accent-color: #00ffcc; }
+.knob-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+}
 
-.grid-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.knob-group-small {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
 
-.adsr-viz {
+.control-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.waveform-selector {
+  display: flex;
+  justify-content: center;
+}
+
+.control-label {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #eee;
+  text-align: center;
+}
+
+.value-display {
+  font-family: monospace;
+  font-size: 1.25rem;
+  font-weight: bold;
+  color: var(--p-primary-color);
+}
+
+/* Modulators Specific Styles */
+.mod-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.mod-title {
+  font-size: 1.1rem;
+  margin: 0 0 0.5rem 0;
+  color: #eee;
+}
+
+.dials-container-small {
+  display: flex;
+  gap: 2rem;
+  justify-content: center;
+}
+
+.control-label-small {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #eee;
+  text-align: center;
+}
+
+.value-display-small {
+  font-family: monospace;
+  font-size: 1rem;
+  font-weight: bold;
+  color: var(--p-primary-color);
+  margin-top: -0.5rem;
+}
+
+/* ADSR Editor Styles */
+.adsr-container {
+  display: flex;
+  gap: 1rem;
+  justify-content: center;
   width: 100%;
-  height: 60px;
-  background: #111;
-  border: 1px solid #222;
-  border-radius: 4px;
 }
-.adsr-line { fill: rgba(0, 255, 204, 0.1); stroke: #00ffcc; stroke-width: 2; }
 
+.adsr-visualizer {
+  width: 100%;
+  height: 80px;
+  background-color: #1a1a24;
+  border: 1px solid #333;
+  border-radius: 4px;
+  margin-bottom: 0.5rem;
+  overflow: hidden;
+}
+
+.adsr-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.adsr-line {
+  fill: none;
+  stroke: var(--p-primary-color);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.adsr-fill {
+  fill: var(--p-primary-color);
+  opacity: 0.15;
+}
+
+/* Keyboard Styles */
 .keyboard {
   display: flex;
-  height: 150px;
-  max-width: 600px;
-  width: 100%;
   position: relative;
-  background: #111;
-  padding: 2px;
+  height: 140px;
+  width: 100%;
+  max-width: 350px;
+  justify-content: center;
+  margin-top: 0.5rem;
   border-radius: 4px;
 }
 
 .key {
-  flex: 1;
-  border: 1px solid #222;
   position: relative;
+  border: 1px solid #333;
+  border-radius: 0 0 4px 4px;
   cursor: pointer;
+  user-select: none;
+  transition: background-color 0.1s;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: center;
-  padding-bottom: 10px;
-  transition: background 0.1s;
 }
 
-.key.white { background: #eee; color: #999; z-index: 1; }
-.key.white.active { background: #00ffcc; }
+.key.white {
+  background-color: white;
+  flex: 1;
+  height: 100%;
+  z-index: 1;
+  align-items: flex-end;
+  padding-bottom: 8px;
+}
+
+.key.white.active {
+  background-color: #e2e8f0;
+}
+
 .key.black {
-  background: #222;
-  color: #666;
-  z-index: 2;
+  background-color: #1e293b;
+  width: 28px;
   height: 60%;
-  margin: 0 -1.5% 0 -1.5%;
-  border-radius: 0 0 3px 3px;
+  margin-left: -14px;
+  margin-right: -14px;
+  z-index: 2;
+  border-radius: 0 0 4px 4px;
+  align-items: center;
 }
-.key.black.active { background: #00ffcc; }
 
-.label { font-size: 0.7rem; font-family: 'Roboto Mono', monospace; pointer-events: none; }
+.key.black.active {
+  background-color: var(--p-primary-color);
+}
 
-@media (max-width: 768px) {
-  .panels { flex-direction: column; }
-  .synth-container { overflow-y: auto; height: auto; padding-top: 5rem; }
+.key-label {
+  font-size: 0.75rem;
+  font-weight: bold;
+  color: #94a3b8;
+  pointer-events: none;
+}
+
+.key-label.black-label {
+  color: #cbd5e1;
 }
 </style>
