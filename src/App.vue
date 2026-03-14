@@ -37,7 +37,7 @@ body {
   flex-grow: 1;
   margin-left: 50px; /* Width of the collapsed nav */
   height: 100vh;
-  overflow: hidden;
+  overflow-y: auto;
 }
 
 /* Page transitions */

@@ -558,10 +558,10 @@ onUnmounted(() => {
 .home-container {
   min-height: 100vh;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 2rem;
-  background-color: #0d0d12;
+  padding: 4rem 2rem;
+  background-color: transparent;
 }
 
 .panels-wrapper {
@@ -576,25 +576,26 @@ onUnmounted(() => {
 @media (min-width: 1024px) {
   .panels-wrapper {
     flex-wrap: nowrap;
-    align-items: stretch;
+    align-items: flex-start;
   }
 }
 
 .control-panel {
   flex: 1 1 320px;
-  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  background: transparent !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
 }
 
 .synth-panel {
-  flex: 1.5 1 450px; /* Give the synth panel a bit more room */
+  flex: 1.5 1 450px;
 }
 
 .effects-panel {
-  border-top: 4px solid var(--p-primary-color);
+  border-top: 4px solid var(--p-primary-color) !important;
 }
 
 .modulators-panel {
-  border-top: 4px solid var(--p-orange-500);
+  border-top: 4px solid var(--p-orange-500) !important;
 }
 
 .panel-title {
@@ -602,6 +603,7 @@ onUnmounted(() => {
   align-items: center;
   font-size: 1.25rem;
   font-weight: 700;
+  color: #fff;
 }
 
 .controls-container {
@@ -611,20 +613,7 @@ onUnmounted(() => {
   margin-top: 1rem;
 }
 
-.dials-container {
-  display: flex;
-  justify-content: space-around;
-  align-items: center;
-}
-
 .knob-group {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1rem;
-}
-
-.knob-group-small {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -646,7 +635,7 @@ onUnmounted(() => {
 .control-label {
   font-size: 0.95rem;
   font-weight: 600;
-  color: #eee;
+  color: #ccc;
   text-align: center;
 }
 
@@ -655,41 +644,6 @@ onUnmounted(() => {
   font-size: 1.25rem;
   font-weight: bold;
   color: var(--p-primary-color);
-}
-
-/* Modulators Specific Styles */
-.mod-section {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.mod-title {
-  font-size: 1.1rem;
-  margin: 0 0 0.5rem 0;
-  color: #eee;
-}
-
-.dials-container-small {
-  display: flex;
-  gap: 2rem;
-  justify-content: center;
-}
-
-.control-label-small {
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: #eee;
-  text-align: center;
-}
-
-.value-display-small {
-  font-family: monospace;
-  font-size: 1rem;
-  font-weight: bold;
-  color: var(--p-primary-color);
-  margin-top: -0.5rem;
 }
 
 /* ADSR Editor Styles */
@@ -702,11 +656,11 @@ onUnmounted(() => {
 
 .adsr-visualizer {
   width: 100%;
-  height: 80px;
-  background-color: #1a1a24;
-  border: 1px solid #333;
+  height: 100px;
+  background-color: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 4px;
-  margin-bottom: 0.5rem;
+  margin-bottom: 1rem;
   overflow: hidden;
 }
 
@@ -725,55 +679,53 @@ onUnmounted(() => {
 
 .adsr-fill {
   fill: var(--p-primary-color);
-  opacity: 0.15;
+  opacity: 0.1;
 }
 
 /* Keyboard Styles */
 .keyboard {
   display: flex;
   position: relative;
-  height: 140px;
+  height: 160px;
   width: 100%;
-  max-width: 350px;
+  max-width: 450px;
   justify-content: center;
-  margin-top: 0.5rem;
-  border-radius: 4px;
+  margin-top: 1rem;
+  padding-bottom: 1rem;
 }
 
 .key {
   position: relative;
-  border: 1px solid #333;
+  border: 1px solid rgba(0, 0, 0, 0.2);
   border-radius: 0 0 4px 4px;
   cursor: pointer;
   user-select: none;
   transition: background-color 0.1s;
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: center;
 }
 
 .key.white {
-  background-color: white;
+  background-color: #f8f9fa;
   flex: 1;
   height: 100%;
   z-index: 1;
-  align-items: flex-end;
-  padding-bottom: 8px;
+  padding-bottom: 10px;
 }
 
 .key.white.active {
-  background-color: #e2e8f0;
+  background-color: #e9ecef;
 }
 
 .key.black {
-  background-color: #1e293b;
-  width: 28px;
+  background-color: #343a40;
+  width: 32px;
   height: 60%;
   margin-left: -14px;
   margin-right: -14px;
   z-index: 2;
   border-radius: 0 0 4px 4px;
-  align-items: center;
 }
 
 .key.black.active {
@@ -783,11 +735,11 @@ onUnmounted(() => {
 .key-label {
   font-size: 0.75rem;
   font-weight: bold;
-  color: #94a3b8;
+  color: #adb5bd;
   pointer-events: none;
 }
 
 .key-label.black-label {
-  color: #cbd5e1;
+  color: #ced4da;
 }
 </style>
