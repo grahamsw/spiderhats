@@ -6,6 +6,12 @@ const siteStore = useSiteStore()
 
 <template>
   <nav class="side-nav">
+    <div class="logo-container">
+      <router-link to="/" class="logo-link" title="Spider Hats">
+        <img src="../assets/hero.png" alt="Spider Hat Logo" class="logo-img">
+        <span class="logo-label">spiderhats</span>
+      </router-link>
+    </div>
     <div class="nav-links">
       <router-link 
         v-for="app in siteStore.availableApps" 
@@ -46,6 +52,43 @@ const siteStore = useSiteStore()
 .side-nav:hover {
   width: 200px;
   box-shadow: 2px 0 20px rgba(0,0,0,0.4);
+}
+
+.logo-container {
+  padding: 0 0.5rem 2rem 0.5rem;
+  margin-bottom: 2rem;
+  border-bottom: 1px solid #222;
+  width: 100%;
+}
+
+.logo-link {
+  display: flex;
+  align-items: center;
+  text-decoration: none;
+  overflow: hidden;
+}
+
+.logo-img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.logo-label {
+  margin-left: 1rem;
+  font-family: 'Roboto Mono', monospace;
+  font-weight: bold;
+  color: #fff;
+  font-size: 1rem;
+  opacity: 0;
+  transition: opacity 0.2s;
+  white-space: nowrap;
+}
+
+.side-nav:hover .logo-label {
+  opacity: 1;
 }
 
 .nav-links {
