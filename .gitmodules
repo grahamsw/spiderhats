@@ -1,0 +1,9 @@
+[submodule "lib/conway"]
+	path = lib/conway
+	url = https://github.com/grahamsw/conway
+[submodule "lib/hypercube"]
+	path = lib/hypercube
+	url = https://github.com/grahamsw/hypercube
+[submodule "lib/synth"]
+	path = lib/synth
+	url = https://github.com/grahamsw/Synth
