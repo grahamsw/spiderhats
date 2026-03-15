@@ -7,3 +7,6 @@
 [submodule "lib/synth"]
 	path = lib/synth
 	url = https://github.com/grahamsw/Synth
+[submodule "lib/daylight-savings-calculator"]
+	path = lib/daylight-savings-calculator
+	url = https://github.com/grahamsw/daylight-savings-calculator
