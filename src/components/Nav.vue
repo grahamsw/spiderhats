@@ -79,7 +79,7 @@ const siteStore = useSiteStore()
   width: 34px;
   height: 34px;
   object-fit: cover;
-  border-radius: 50%;
+  border-radius: 4px;
   flex-shrink: 0;
   transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1), 
               height 0.3s cubic-bezier(0.4, 0, 0.2, 1);
