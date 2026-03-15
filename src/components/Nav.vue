@@ -8,8 +8,7 @@ const siteStore = useSiteStore()
   <nav class="side-nav">
     <div class="logo-container">
       <router-link to="/" class="logo-link" title="Spider Hats">
-        <img src="../assets/hero.png" alt="Spider Hat Logo" class="logo-img">
-        <span class="logo-label">spiderhats</span>
+        <img src="/spiderhat.jpg" alt="Spider Hat Logo" class="logo-img">
       </router-link>
     </div>
     <div class="nav-links">
@@ -59,36 +58,37 @@ const siteStore = useSiteStore()
   margin-bottom: 2rem;
   border-bottom: 1px solid #222;
   width: 100%;
+  display: flex;
+  justify-content: center;
+  transition: padding 0.3s;
+}
+
+.side-nav:hover .logo-container {
+  padding: 0 1rem 2rem 1rem;
 }
 
 .logo-link {
   display: flex;
+  justify-content: center;
   align-items: center;
   text-decoration: none;
-  overflow: hidden;
+  width: 100%;
 }
 
 .logo-img {
   width: 34px;
   height: 34px;
-  object-fit: contain;
-  border-radius: 4px;
+  object-fit: cover;
+  border-radius: 50%;
   flex-shrink: 0;
+  transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1), 
+              height 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  border: 1px solid #333;
 }
 
-.logo-label {
-  margin-left: 1rem;
-  font-family: 'Roboto Mono', monospace;
-  font-weight: bold;
-  color: #fff;
-  font-size: 1rem;
-  opacity: 0;
-  transition: opacity 0.2s;
-  white-space: nowrap;
-}
-
-.side-nav:hover .logo-label {
-  opacity: 1;
+.side-nav:hover .logo-img {
+  width: 160px;
+  height: 160px;
 }
 
 .nav-links {
