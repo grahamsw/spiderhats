@@ -18,6 +18,48 @@ A poly-app portal and experimental hub built with **Vue 3**, **Vite**, and **Typ
 - **Backend/Services**: [Firebase](https://firebase.google.com/) (Hosting, Firestore, Analytics)
 - **Audio Engines**: [Tone.js](https://tonejs.github.io/) (for the Synth app)
 
+## 🏗️ Architecture (C4 Model)
+
+### System Context Diagram
+This diagram shows the high-level interactions between the User, the SpiderHats Portal, and external Firebase services.
+
+```mermaid
+C4Context
+    title System Context Diagram for SpiderHats Portal
+
+    Person(user, "User", "A visitor exploring interactive experiments.")
+    System(portal, "SpiderHats Portal", "Centralized dashboard for viewing and managing interactive apps.")
+    System_Ext(firebase, "Firebase Services", "Managed backend providing Firestore (DB), Hosting, and Analytics.")
+
+    Rel(user, portal, "Views experiments and changes settings")
+    Rel(portal, firebase, "Fetches/saves configuration and logs events")
+```
+
+### Container Diagram
+This diagram shows the internal containers of the SpiderHats Portal and how they interact with each other.
+
+```mermaid
+C4Container
+    title Container Diagram for SpiderHats Portal
+
+    Person(user, "User", "A visitor exploring interactive experiments.")
+    
+    Container_Boundary(spiderhats, "SpiderHats Portal") {
+        Container(spa, "Single Page Application", "Vue 3, TypeScript", "Provides the UI and dynamically loads experimental apps.")
+        Container(store, "State Management", "Pinia", "Manages local state and synchronizes with Firestore.")
+    }
+
+    System_Ext(firestore, "Cloud Firestore", "NoSQL Database", "Stores site configuration and default app settings.")
+    System_Ext(analytics, "Firebase Analytics", "Analytics Service", "Tracks page views and user interactions.")
+    System_Ext(hosting, "Firebase Hosting", "Static Content Delivery", "Serves the SPA assets.")
+
+    Rel(user, spa, "Interacts with UI", "HTTPS")
+    Rel(spa, store, "Uses", "In-memory")
+    Rel(store, firestore, "Reads/Writes config", "Firestore SDK")
+    Rel(spa, analytics, "Logs events", "Analytics SDK")
+    Rel(user, hosting, "Downloads assets", "HTTPS")
+```
+
 ## 📂 Project Structure
 
 ```text
