@@ -10,3 +10,6 @@
 [submodule "lib/daylight-savings-calculator"]
 	path = lib/daylight-savings-calculator
 	url = https://github.com/grahamsw/daylight-savings-calculator
+[submodule "lib/purr"]
+	path = lib/purr
+	url = https://github.com/grahamsw/purr

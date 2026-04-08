@@ -13,6 +13,7 @@ export const useSiteStore = defineStore('site', () => {
     { id: 'Conway', name: "Conway's Life" },
     { id: 'Synth', name: 'Polyphonic Synth' },
     { id: 'DaylightSavings', name: 'Daylight Savings' },
+    { id: 'Purr', name: 'Purr' },
   ])
   
   const isLoading = ref(false) // Don't block the UI by default
