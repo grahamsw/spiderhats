@@ -81,6 +81,7 @@ C4Container
 2.  **Conway's Game of Life**: A high-performance cellular automata simulation with custom mutation and speed controls.
 3.  **Polyphonic Synth**: A web-based synthesizer powered by Tone.js, featuring interactive UI controls via PrimeVue.
 4.  **Daylight Savings**: A solar trajectory visualizer showing the impact of DST on perceived sunrise and sunset times.
+5.  **Purr**: A Tone.js synthesis of a purr-like sound. For possible use in ambient sonifications.
 
 ## ⚙️ Getting Started
 
