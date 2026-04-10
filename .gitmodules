@@ -13,3 +13,6 @@
 [submodule "lib/purr"]
 	path = lib/purr
 	url = https://github.com/grahamsw/purr
+[submodule "lib/formants"]
+	path = lib/formants
+	url = https://github.com/grahamsw/formants.git
