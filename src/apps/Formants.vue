@@ -28,6 +28,7 @@ const padCanvas     = ref<HTMLCanvasElement | null>(null);
 const spectroCanvas = ref<HTMLCanvasElement | null>(null);
 const overlayCanvas = ref<HTMLCanvasElement | null>(null);
 
+const showAbout   = ref(false);
 const started     = ref(false);
 const voiced      = ref(true);
 const f1          = ref(500);
@@ -47,13 +48,13 @@ const sf2 = computed(() => Math.round(f2.value * fScale.value / 100));
 const sf3 = computed(() => Math.round(f3.value * fScale.value / 100));
 
 const sliders = computed(() => [
-  { lbl:"F1",    col:"#ff6655", val:f1.value,     set: (v: number) => { f1.value = v; activeVowel.value = null; }, min:F1_MIN, max:F1_MAX, unit:"Hz" },
-  { lbl:"F2",    col:"#55ff88", val:f2.value,     set: (v: number) => { f2.value = v; activeVowel.value = null; }, min:F2_MIN, max:F2_MAX, unit:"Hz" },
-  { lbl:"F3",    col:"#5588ff", val:f3.value,     set: (v: number) => { f3.value = v; },                           min:2000,   max:3500,   unit:"Hz" },
-  { lbl:"BW",    col:"#ffaa33", val:bw.value,     set: (v: number) => { bw.value = v; },                           min:20,     max:300,    unit:"Hz" },
-  { lbl:"PITCH", col:"#ff88ff", val:pitch.value,  set: (v: number) => { pitch.value = v; },                        min:60,     max:400,    unit:"Hz" },
-  { lbl:"SCALE", col:"#88ddff", val:fScale.value, set: (v: number) => { fScale.value = v; },                       min:50,     max:200,    unit:"%" },
-  { lbl:"VOL",   col:"#aaaaaa", val:vol.value,    set: (v: number) => { vol.value = v; },                          min:0,      max:100,    unit:"%"  },
+  { lbl:"F1",    col:"#ff6655", val:f1.value,     set: (v: number) => { f1.value = v; activeVowel.value = null; }, min:F1_MIN, max:F1_MAX, unit:"Hz", desc: "First Formant: Controls vowel 'height'. High F1 = open mouth (e.g. /a/), Low F1 = closed (e.g. /i/)." },
+  { lbl:"F2",    col:"#55ff88", val:f2.value,     set: (v: number) => { f2.value = v; activeVowel.value = null; }, min:F2_MIN, max:F2_MAX, unit:"Hz", desc: "Second Formant: Controls 'backness'. High F2 = front tongue (e.g. /i/), Low F2 = back (e.g. /u/)." },
+  { lbl:"F3",    col:"#5588ff", val:f3.value,     set: (v: number) => { f3.value = v; },                           min:2000,   max:3500,   unit:"Hz", desc: "Third Formant: Adds realism and specific vocal character to the timbre." },
+  { lbl:"BW",    col:"#ffaa33", val:bw.value,     set: (v: number) => { bw.value = v; },                           min:20,     max:300,    unit:"Hz", desc: "Bandwidth: Sharpness of the resonance. Narrower is more 'whistly'; wider is more natural." },
+  { lbl:"PITCH", col:"#ff88ff", val:pitch.value,  set: (v: number) => { pitch.value = v; },                        min:60,     max:400,    unit:"Hz", desc: "Fundamental frequency (F0). Higher values simulate a higher voice pitch." },
+  { lbl:"SCALE", col:"#88ddff", val:fScale.value, set: (v: number) => { fScale.value = v; },                       min:50,     max:200,    unit:"%",  desc: "Vocal Tract Scale: Stretches all resonances to simulate different physical tract lengths (e.g. child vs adult)." },
+  { lbl:"VOL",   col:"#aaaaaa", val:vol.value,    set: (v: number) => { vol.value = v; },                          min:0,      max:100,    unit:"%",  desc: "Master output volume." },
 ]);
 
 const readouts = computed(() => [
@@ -356,6 +357,24 @@ onUnmounted(() => {
 
       <div v-if="error" class="error">{{ error }}</div>
 
+      <!-- About / Help Section -->
+      <div class="info-section">
+        <div class="info-header" @click="showAbout = !showAbout">
+          <span>[?] HOW IT WORKS / PARAMETERS</span>
+          <span>{{ showAbout ? '▲ HIDE' : '▼ SHOW' }}</span>
+        </div>
+        <div v-if="showAbout" class="info-content">
+          <p>This synth uses the <strong>Source-Filter model</strong> of speech. A raw sound (Source) is shaped by resonances (Filters) to create vocal sounds.</p>
+          <p><strong>The Pad:</strong> Maps F1 (height) and F2 (backness). Dragging morphs between vowel shapes.</p>
+          <p><strong>Formants (F1, F2, F3):</strong> These are resonant peaks created by the shape of the vocal tract. F1/F2 are the primary identifiers for vowels.</p>
+          <ul>
+            <li><strong>Pitch:</strong> The fundamental frequency of the 'glottal source' (the buzz of the vocal folds).</li>
+            <li><strong>BW (Bandwidth):</strong> The 'width' of the resonance. Narrower bandwidths sound more like a whistle or a pure tone; wider sounds more natural.</li>
+            <li><strong>Scale:</strong> Simulates a longer or shorter vocal tract (shifting all formants together). This makes the voice sound larger/deeper or smaller/brighter.</li>
+          </ul>
+        </div>
+      </div>
+
       <div class="main-row">
         <!-- XY Pad -->
         <div class="pad-section">
@@ -403,6 +422,7 @@ onUnmounted(() => {
                 :value="s.val"
                 @input="s.set(Number(($event.target as HTMLInputElement).value))" />
               <span class="val">{{ s.val }}{{ s.unit }}</span>
+              <span class="info-icon" :data-desc="s.desc">i</span>
             </div>
           </div>
 
@@ -570,6 +590,8 @@ canvas { display: block; }
   font-size: 10px;
   width: 34px;
   letter-spacing: 1px;
+  position: relative;
+  cursor: help;
 }
 
 .slider-row input[type=range] {
@@ -623,6 +645,71 @@ footer {
 }
 
 .error { color: #ff4444; font-size: 11px; }
+
+/* Accordion / Info Section */
+.info-section {
+  border: 1px solid #0a3020;
+  margin-bottom: 10px;
+}
+.info-header {
+  background: #0a2018;
+  padding: 6px 10px;
+  font-size: 10px;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  user-select: none;
+}
+.info-content {
+  padding: 10px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #88ccaa;
+  border-top: 1px solid #0a3020;
+}
+.info-content p { margin-bottom: 8px; }
+.info-content ul { margin-left: 16px; margin-bottom: 8px; }
+
+/* Tooltip styling */
+.info-icon {
+  font-size: 10px;
+  color: #55aa77;
+  cursor: help;
+  margin-left: 6px;
+  width: 14px;
+  text-align: center;
+  border: 1px solid #2a6645;
+  border-radius: 50%;
+  line-height: 12px;
+  height: 14px;
+  display: inline-block;
+  user-select: none;
+}
+.info-icon:hover {
+  color: #00ff88;
+  border-color: #00ff88;
+}
+
+[data-desc] { position: relative; }
+[data-desc]:hover::after {
+  content: attr(data-desc);
+  position: absolute;
+  right: 20px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: #020b06;
+  border: 1px solid #00ff88;
+  color: #00ff88;
+  padding: 8px;
+  font-size: 10px;
+  width: 180px;
+  z-index: 1000;
+  box-shadow: 6px 6px 0 #000;
+  pointer-events: none;
+  white-space: normal;
+  line-height: 1.3;
+}
 
 @media (max-width: 800px) {
   .formants-app {
