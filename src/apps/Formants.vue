@@ -416,7 +416,7 @@ onUnmounted(() => {
     <div class="content-wrap">
       <header>
         <div class="title-group">
-          <span class="title">FORMANT</span>
+          <span class="title">FORMANTS</span>
           <span class="sub">VOCAL TRACT SYNTH</span>
         </div>
         <div class="btns">
@@ -540,8 +540,8 @@ onUnmounted(() => {
       <div class="spectro-section">
         <div class="section-label">SPECTROGRAM — 0–4 kHz (scrolling, freq on Y axis)</div>
         <div style="position:relative;">
-          <canvas id="spectro" ref="spectroCanvas" width="640" height="180"></canvas>
-          <canvas ref="overlayCanvas" width="640" height="180"
+          <canvas id="spectro" ref="spectroCanvas" width="640" height="120"></canvas>
+          <canvas ref="overlayCanvas" width="640" height="120"
             style="position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;"></canvas>
         </div>
         <div v-if="!started" class="press-start">PRESS START TO BEGIN SCROLLING</div>
@@ -584,8 +584,8 @@ header {
   flex-direction: column;
 }
 
-header .title  { font-size: 20px; letter-spacing: 5px; font-weight: bold; }
-header .sub    { font-size: 10px; color: #55aa77; letter-spacing: 3px; }
+header .title  { font-size: 24px; letter-spacing: 5px; font-weight: bold; }
+header .sub    { font-size: 13px; color: #55aa77; letter-spacing: 3px; }
 header .btns   { margin-left: auto; display: flex; gap: 8px; }
 
 button {
@@ -700,21 +700,6 @@ canvas { display: block; }
   flex-direction: column;
   gap: 6px;
 }
-
-.readout {
-  border: 1px solid #0a3020;
-  padding: 8px;
-}
-
-.readout-row {
-  display: flex;
-  justify-content: space-between;
-  font-size: 11px;
-}
-
-.readout-row .rlbl { color: #55aa77; }
-.readout-row .rval { font-weight: bold; }
-.readout-row .rhz  { color: #336655; }
 
 .active-vowel-line {
   margin-top: 4px;
