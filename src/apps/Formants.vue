@@ -485,15 +485,19 @@ onUnmounted(() => {
                 v-for="(v, key) in VOWELS" :key="key"
                 class="vowel-btn"
                 :style="{
-                  borderColor: (activeVowel === key || pendingVowel === key) ? (pendingVowel === key ? '#ffffff' : v.color) : '#1a5535',
+                  borderColor: (activeVowel === key || pendingVowel === key) ? (pendingVowel === key ? '#ffffff' : v.color) : v.color + '44',
                   borderStyle: pendingVowel === key ? 'dashed' : 'solid',
-                  color: (activeVowel === key || pendingVowel === key) ? (pendingVowel === key ? '#ffffff' : v.color) : '#00ff88',
+                  color: (activeVowel === key || pendingVowel === key) ? (pendingVowel === key ? '#ffffff' : v.color) : v.color + 'aa',
                   boxShadow: (activeVowel === key || pendingVowel === key) ? ('0 0 6px ' + v.color + '88') : 'none'
                 }"
                 :title="v.name"
                 @click="snapToVowel(key.toString())">
                 {{ v.label }}
               </button>
+            </div>
+            <div v-if="activeVowel" class="active-vowel-line"
+              :style="{ color: VOWELS[activeVowel].color }">
+              {{ VOWELS[activeVowel].label }} — {{ VOWELS[activeVowel].name }}
             </div>
           </div>
 
@@ -529,28 +533,6 @@ onUnmounted(() => {
               </div>
             </div>
           </div>
-
-          <!-- Readout -->
-          <div class="readout">
-            <div class="section-label">READOUT (scaled)</div>
-            <div class="readout-row">
-              <span class="rlbl">F1</span>
-              <span class="rval" style="color:#ff6655">{{ sf1 }} <span class="rhz">Hz</span></span>
-            </div>
-            <div class="readout-row">
-              <span class="rlbl">F2</span>
-              <span class="rval" style="color:#55ff88">{{ sf2 }} <span class="rhz">Hz</span></span>
-            </div>
-            <div class="readout-row">
-              <span class="rlbl">F3</span>
-              <span class="rval" style="color:#5588ff">{{ sf3 }} <span class="rhz">Hz</span></span>
-            </div>
-            <div v-if="activeVowel" class="active-vowel-line"
-              :style="{ color: VOWELS[activeVowel].color }">
-              {{ VOWELS[activeVowel].label }} — {{ VOWELS[activeVowel].name }}
-            </div>
-          </div>
-
         </div>
       </div>
 
