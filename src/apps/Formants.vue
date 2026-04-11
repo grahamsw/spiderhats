@@ -3,18 +3,18 @@ import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 
 // ── Constants ──────────────────────────────────────────────────────────────
 const VOWELS: Record<string, { label: string, name: string, f1: number, f2: number, f3: number, color: string }> = {
-  "i":  { label: "/iː/", name: "FLEECE",  f1: 280,  f2: 2250, f3: 2900, color: "#00ff88" },
-  "ɪ":  { label: "/ɪ/",  name: "KIT",     f1: 400,  f2: 1920, f3: 2550, color: "#00e87a" },
-  "e":  { label: "/eɪ/", name: "FACE",    f1: 530,  f2: 1840, f3: 2480, color: "#66ffaa" },
-  "ɛ":  { label: "/ɛ/",  name: "DRESS",   f1: 620,  f2: 1700, f3: 2350, color: "#aaff88" },
-  "æ":  { label: "/æ/",  name: "TRAP",    f1: 750,  f2: 1700, f3: 2400, color: "#ffee44" },
-  "ɑ":  { label: "/ɑː/", name: "START",   f1: 800,  f2: 1100, f3: 2600, color: "#ff8844" },
-  "ɒ":  { label: "/ɒ/",  name: "LOT",     f1: 700,  f2: 1000, f3: 2500, color: "#ff6644" },
-  "ɔ":  { label: "/ɔː/", name: "THOUGHT", f1: 590,  f2:  880, f3: 2540, color: "#ff4488" },
-  "ʊ":  { label: "/ʊ/",  name: "FOOT",    f1: 430,  f2:  900, f3: 2200, color: "#cc44ff" },
-  "u":  { label: "/uː/", name: "GOOSE",   f1: 310,  f2:  870, f3: 2250, color: "#8844ff" },
-  "ʌ":  { label: "/ʌ/",  name: "STRUT",   f1: 640,  f2: 1200, f3: 2400, color: "#ff9900" },
-  "ə":  { label: "/ə/",  name: "COMMA",   f1: 500,  f2: 1500, f3: 2500, color: "#aaaaaa" },
+  "i":  { label: "/iː/", name: "FLEECE",  f1: 280,  f2: 2250, f3: 2900, color: "#00ff88" }, // Emerald
+  "ɪ":  { label: "/ɪ/",  name: "KIT",     f1: 400,  f2: 1920, f3: 2550, color: "#44ccff" }, // Sky
+  "e":  { label: "/eɪ/", name: "FACE",    f1: 530,  f2: 1840, f3: 2480, color: "#ffff44" }, // Yellow
+  "ɛ":  { label: "/ɛ/",  name: "DRESS",   f1: 620,  f2: 1700, f3: 2350, color: "#ff44ff" }, // Magenta
+  "æ":  { label: "/æ/",  name: "TRAP",    f1: 750,  f2: 1700, f3: 2400, color: "#ffaa00" }, // Amber
+  "ɑ":  { label: "/ɑː/", name: "START",   f1: 800,  f2: 1100, f3: 2600, color: "#ff4444" }, // Coral
+  "ɒ":  { label: "/ɒ/",  name: "LOT",     f1: 700,  f2: 1000, f3: 2500, color: "#8844ff" }, // Indigo
+  "ɔ":  { label: "/ɔː/", name: "THOUGHT", f1: 590,  f2:  880, f3: 2540, color: "#ff4488" }, // Deep Pink
+  "ʊ":  { label: "/ʊ/",  name: "FOOT",    f1: 430,  f2:  900, f3: 2200, color: "#00ff44" }, // Spring Green
+  "u":  { label: "/uː/", name: "GOOSE",   f1: 310,  f2:  870, f3: 2250, color: "#4488ff" }, // Dodger Blue
+  "ʌ":  { label: "/ʌ/",  name: "STRUT",   f1: 640,  f2: 1200, f3: 2400, color: "#ffbb77" }, // Apricot
+  "ə":  { label: "/ə/",  name: "COMMA",   f1: 500,  f2: 1500, f3: 2500, color: "#aaaaaa" }, // Grey
 };
 
 const F1_MIN = 250, F1_MAX = 900;
@@ -38,9 +38,19 @@ const bw          = ref(80);
 const vol         = ref(50);
 const pitch       = ref(120);   // fundamental Hz for sawtooth
 const fScale      = ref(100);   // formant scale %, 50–200
-const activeVowel = ref<string | null>(null);
-const dragging    = ref(false);
-const error       = ref<string | null>(null);
+const activeVowel  = ref<string | null>(null);
+const pendingVowel = ref<string | null>(null);
+const dragging     = ref(false);
+const error        = ref<string | null>(null);
+
+// Pulse / Intermittent state
+const isIntermittent     = ref(true);
+const showPulseSettings  = ref(true);
+const pAttack            = ref(50);   // ms
+const pRelease           = ref(400);  // ms
+const pLength            = ref(200);  // ms
+const pPause             = ref(600);  // ms
+let pulseTimer: any      = null;
 
 // ── Computed ───────────────────────────────────────────────────────────────
 const sf1 = computed(() => Math.round(f1.value * fScale.value / 100));
@@ -57,10 +67,11 @@ const sliders = computed(() => [
   { lbl:"VOL",   col:"#aaaaaa", val:vol.value,    set: (v: number) => { vol.value = v; },                          min:0,      max:100,    unit:"%",  desc: "Master output volume." },
 ]);
 
-const readouts = computed(() => [
-  [sf1.value, "F1", "#ff6655"],
-  [sf2.value, "F2", "#55ff88"],
-  [sf3.value, "F3", "#5588ff"],
+const pulseSliders = computed(() => [
+  { lbl:"ATTACK",  col:"#ffff88", val:pAttack.value,  set: (v: number) => pAttack.value = v,  min:5,   max:500,  unit:"ms" },
+  { lbl:"LENGTH",  col:"#ffff88", val:pLength.value,  set: (v: number) => pLength.value = v,  min:10,  max:2000, unit:"ms" },
+  { lbl:"RELEASE", col:"#ffff88", val:pRelease.value, set: (v: number) => pRelease.value = v, min:5,   max:2000, unit:"ms" },
+  { lbl:"PAUSE",   col:"#ffff88", val:pPause.value,   set: (v: number) => pPause.value = v,   min:10,  max:3000, unit:"ms" },
 ]);
 
 // ── Helpers ────────────────────────────────────────────────────────────────
@@ -101,7 +112,7 @@ function computeColumn(H: number, f1Val: number, f2Val: number, f3Val: number, b
   return col;
 }
 
-function scrollSpectrogram(canvas: HTMLCanvasElement | null, f1Val: number, f2Val: number, f3Val: number, bwVal: number) {
+function scrollSpectrogram(canvas: HTMLCanvasElement | null, f1Val: number, f2Val: number, f3Val: number, bwVal: number, gain = 1.0) {
   if (!canvas) return;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -112,7 +123,7 @@ function scrollSpectrogram(canvas: HTMLCanvasElement | null, f1Val: number, f2Va
   const idata = ctx.createImageData(STEP, H);
   const px = idata.data;
   for (let row = 0; row < H; row++) {
-    const v = Math.round((1 - col[row] * col[row]) * 230 + 20);
+    const v = Math.round((1 - col[row] * col[row] * gain) * 230 + 20);
     for (let s = 0; s < STEP; s++) {
       const i = (row * STEP + s) * 4;
       px[i] = px[i+1] = px[i+2] = v; px[i+3] = 255;
@@ -148,6 +159,7 @@ let audioNodes: {
   f1Node: BiquadFilterNode, 
   f2Node: BiquadFilterNode, 
   f3Node: BiquadFilterNode, 
+  envNode: GainNode,
   gainNode: GainNode 
 } | null = null;
 
@@ -157,7 +169,7 @@ let lastTime = 0;
 async function startAudio() {
   try {
     error.value = null;
-    const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+    const AudioContextClass = (window as any).AudioContext || (window as any).webkitAudioContext;
     const ctx = new AudioContextClass();
     await ctx.resume();
 
@@ -172,6 +184,8 @@ async function startAudio() {
     const f1Node = makeFilter(sf1.value, bw.value);
     const f2Node = makeFilter(sf2.value, bw.value);
     const f3Node = makeFilter(sf3.value, bw.value);
+    const envNode = ctx.createGain();
+    envNode.gain.value = isIntermittent.value ? 0 : 1;
     const gainNode = ctx.createGain();
     gainNode.gain.value = vol.value / 100 * 0.7;
     const merger = ctx.createGain();
@@ -179,31 +193,36 @@ async function startAudio() {
 
     let source: OscillatorNode | AudioBufferSourceNode;
     if (voiced.value) {
-      source = ctx.createOscillator();
-      source.type = "sawtooth";
-      source.frequency.value = pitch.value;
+      const osc = ctx.createOscillator();
+      osc.type = "sawtooth";
+      osc.frequency.value = pitch.value;
+      source = osc;
       source.start();
     } else {
-      source = ctx.createBufferSource();
-      source.buffer = makeNoiseBuffer(ctx);
-      source.loop = true;
+      const noiseSource = ctx.createBufferSource();
+      noiseSource.buffer = makeNoiseBuffer(ctx);
+      noiseSource.loop = true;
+      source = noiseSource;
       source.start();
     }
 
     source.connect(f1Node); f1Node.connect(merger);
     source.connect(f2Node); f2Node.connect(merger);
     source.connect(f3Node); f3Node.connect(merger);
-    merger.connect(gainNode);
+    merger.connect(envNode);
+    envNode.connect(gainNode);
     gainNode.connect(ctx.destination);
 
-    audioNodes = { ctx, source, f1Node, f2Node, f3Node, gainNode };
+    audioNodes = { ctx, source, f1Node, f2Node, f3Node, envNode, gainNode };
     started.value = true;
+    if (isIntermittent.value) triggerPulse();
   } catch (e: any) {
     error.value = "Audio failed: " + e.message;
   }
 }
 
 function stopAudio() {
+  clearTimeout(pulseTimer);
   if (audioNodes) {
     try { audioNodes.source.stop?.(); } catch(e) {}
     try { audioNodes.ctx.close(); } catch(e) {}
@@ -220,10 +239,43 @@ function toggleVoiced() {
   if (wasOn) setTimeout(startAudio, 60);
 }
 
+function triggerPulse() {
+  if (!audioNodes || !isIntermittent.value) return;
+
+  // Apply pending vowel at the start of the pulse
+  if (pendingVowel.value) {
+    const v = VOWELS[pendingVowel.value];
+    f1.value = v.f1; f2.value = v.f2; f3.value = v.f3;
+    activeVowel.value = pendingVowel.value;
+    pendingVowel.value = null;
+  }
+
+  const ctx = audioNodes.ctx;
+  const now = ctx.currentTime;
+  const g = audioNodes.envNode.gain;
+  
+  const atk = pAttack.value / 1000;
+  const rel = pRelease.value / 1000;
+  const len = pLength.value / 1000;
+  const pause = pPause.value / 1000;
+
+  g.cancelScheduledValues(now);
+  g.setTargetAtTime(1.0, now, atk / 3);
+  g.setTargetAtTime(0.0, now + atk + len, rel / 3);
+
+  const totalCycle = atk + len + rel + pause;
+  pulseTimer = setTimeout(triggerPulse, totalCycle * 1000);
+}
+
 function snapToVowel(key: string) {
-  const v = VOWELS[key];
-  f1.value = v.f1; f2.value = v.f2; f3.value = v.f3;
-  activeVowel.value = key;
+  if (isIntermittent.value && started.value) {
+    pendingVowel.value = key;
+  } else {
+    const v = VOWELS[key];
+    f1.value = v.f1; f2.value = v.f2; f3.value = v.f3;
+    activeVowel.value = key;
+    pendingVowel.value = null;
+  }
 }
 
 // ── Watchers ───────────────────────────────────────────────────────────────
@@ -248,13 +300,28 @@ watch(vol, v => {
   audioNodes.gainNode.gain.setTargetAtTime(v / 100 * 0.7, audioNodes.ctx.currentTime, 0.02);
 });
 
+watch(isIntermittent, v => {
+  if (!audioNodes) return;
+  if (v) {
+    triggerPulse();
+  } else {
+    clearTimeout(pulseTimer);
+    audioNodes.envNode.gain.cancelScheduledValues(audioNodes.ctx.currentTime);
+    audioNodes.envNode.gain.setTargetAtTime(1.0, audioNodes.ctx.currentTime, 0.05);
+  }
+});
+
 // ── Loops & Drawing ────────────────────────────────────────────────────────
 function spectroLoop(ts: number) {
   animFrame = requestAnimationFrame(spectroLoop);
   if (ts - lastTime < 1000/60) return;
   lastTime = ts;
   if (started.value) {
-    scrollSpectrogram(spectroCanvas.value, sf1.value, sf2.value, sf3.value, bw.value);
+    let currentGain = 1.0;
+    if (isIntermittent.value && audioNodes) {
+      currentGain = audioNodes.envNode.gain.value;
+    }
+    scrollSpectrogram(spectroCanvas.value, sf1.value, sf2.value, sf3.value, bw.value, currentGain);
   }
 }
 
@@ -270,12 +337,23 @@ function drawPad() {
   for (let i=0;i<=5;i++){const y=(i/5)*PAD_H;c.beginPath();c.moveTo(0,y);c.lineTo(PAD_W,y);c.stroke();}
 
   Object.entries(VOWELS).forEach(([key, v]) => {
-    const x = f2ToX(v.f2), y = f1ToY(v.f1), active = activeVowel.value === key;
-    c.beginPath(); c.arc(x, y, active ? 9 : 5, 0, Math.PI*2);
-    c.fillStyle = active ? v.color : v.color + "44"; c.fill();
-    if (active) { c.strokeStyle = v.color; c.lineWidth = 2; c.stroke(); }
+    const x = f2ToX(v.f2), y = f1ToY(v.f1);
+    const active = activeVowel.value === key;
+    const pending = pendingVowel.value === key;
+
+    c.beginPath(); c.arc(x, y, (active || pending) ? 9 : 5, 0, Math.PI*2);
+    c.fillStyle = (active || pending) ? v.color : v.color + "44"; c.fill();
+    
+    if (active || pending) {
+      c.strokeStyle = pending ? "#ffffff" : v.color;
+      c.lineWidth = pending ? 3 : 2;
+      if (pending) c.setLineDash([2, 2]);
+      c.stroke();
+      c.setLineDash([]);
+    }
+
     c.fillStyle = "#ffffff";
-    c.font = active ? "bold 12px serif" : "11px serif";
+    c.font = (active || pending) ? "bold 12px serif" : "11px serif";
     c.fillText(v.label, x + 8, y + 4);
   });
 
@@ -290,7 +368,7 @@ function drawPad() {
   c.fillStyle = "#ffffff"; c.fill();
 }
 
-watch([f1, f2, activeVowel], () => nextTick(drawPad));
+watch([f1, f2, activeVowel, pendingVowel], () => nextTick(drawPad));
 
 function onPadDown(e: PointerEvent) {
   if (!padCanvas.value) return;
@@ -348,6 +426,11 @@ onUnmounted(() => {
             {{ started ? '■ STOP' : '▶ START' }}
           </button>
           <button
+            :class="isIntermittent ? 'active-yellow' : 'active-grey'"
+            @click="isIntermittent = !isIntermittent">
+            {{ isIntermittent ? 'INTERMITTENT' : 'CONTINUOUS' }}
+          </button>
+          <button
             :class="voiced ? 'active-cyan' : 'active-grey'"
             @click="toggleVoiced">
             {{ voiced ? 'VOICED' : 'NOISE' }}
@@ -402,9 +485,10 @@ onUnmounted(() => {
                 v-for="(v, key) in VOWELS" :key="key"
                 class="vowel-btn"
                 :style="{
-                  borderColor: activeVowel === key ? v.color : '#1a5535',
-                  color: activeVowel === key ? v.color : '#00ff88',
-                  boxShadow: activeVowel === key ? ('0 0 6px ' + v.color + '88') : 'none'
+                  borderColor: (activeVowel === key || pendingVowel === key) ? (pendingVowel === key ? '#ffffff' : v.color) : '#1a5535',
+                  borderStyle: pendingVowel === key ? 'dashed' : 'solid',
+                  color: (activeVowel === key || pendingVowel === key) ? (pendingVowel === key ? '#ffffff' : v.color) : '#00ff88',
+                  boxShadow: (activeVowel === key || pendingVowel === key) ? ('0 0 6px ' + v.color + '88') : 'none'
                 }"
                 :title="v.name"
                 @click="snapToVowel(key.toString())">
@@ -426,22 +510,40 @@ onUnmounted(() => {
             </div>
           </div>
 
+          <!-- Pulse Settings (Hideable) -->
+          <div v-if="isIntermittent">
+            <div class="section-label" style="margin-top: 4px;">
+              PULSE SETTINGS
+              <button @click="showPulseSettings = !showPulseSettings" style="font-size: 8px; padding: 2px 5px; margin-left:8px;">
+                {{ showPulseSettings ? 'HIDE' : 'SHOW' }}
+              </button>
+            </div>
+            <div v-if="showPulseSettings" class="pulse-panel">
+              <div class="slider-row" v-for="s in pulseSliders" :key="s.lbl">
+                <label :style="{ color: s.col, width: '45px', fontSize: '10px' }">{{ s.lbl }}</label>
+                <input type="range" :min="s.min" :max="s.max"
+                  :style="{ accentColor: s.col }"
+                  :value="s.val"
+                  @input="s.set(Number(($event.target as HTMLInputElement).value))" />
+                <span class="val">{{ s.val }}{{ s.unit }}</span>
+              </div>
+            </div>
+          </div>
+
           <!-- Readout -->
           <div class="readout">
             <div class="section-label">READOUT (scaled)</div>
-            <div class="readout-row" v-for="[val, lbl, col] in readouts" :key="lbl.toString()">
-              <span class="rlbl">{{ lbl }}</span>
-              <span class="rval" :style="{ color: col.toString() }">
-                {{ val }} <span class="rhz">Hz</span>
-              </span>
-            </div>
-            <div class="readout-row" style="margin-top:4px; border-top:1px solid #0a3020; padding-top:4px;">
-              <span class="rlbl">SCALE</span>
-              <span class="rval" style="color:#88ddff">×{{ (fScale / 100).toFixed(2) }}</span>
+            <div class="readout-row">
+              <span class="rlbl">F1</span>
+              <span class="rval" style="color:#ff6655">{{ sf1 }} <span class="rhz">Hz</span></span>
             </div>
             <div class="readout-row">
-              <span class="rlbl">PITCH</span>
-              <span class="rval" style="color:#ff88ff">{{ pitch }} <span class="rhz">Hz</span></span>
+              <span class="rlbl">F2</span>
+              <span class="rval" style="color:#55ff88">{{ sf2 }} <span class="rhz">Hz</span></span>
+            </div>
+            <div class="readout-row">
+              <span class="rlbl">F3</span>
+              <span class="rval" style="color:#5588ff">{{ sf3 }} <span class="rhz">Hz</span></span>
             </div>
             <div v-if="activeVowel" class="active-vowel-line"
               :style="{ color: VOWELS[activeVowel].color }">
@@ -521,6 +623,7 @@ button.active-green  { border-color: #00ff88; color: #00ff88; }
 button.active-red    { border-color: #ff4444; color: #ff4444; }
 button.active-cyan   { border-color: #88ffcc; color: #88ffcc; }
 button.active-grey   { border-color: #888888; color: #888888; }
+button.active-yellow { border-color: #ffff44; color: #ffff44; }
 
 .section-label {
   font-size: 9px;
@@ -604,6 +707,16 @@ canvas { display: block; }
   font-size: 10px;
   width: 50px;
   text-align: right;
+}
+
+.pulse-panel {
+  border: 1px solid #444400;
+  background: #0a1005;
+  padding: 8px;
+  margin-top: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .readout {
