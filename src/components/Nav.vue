@@ -12,6 +12,13 @@ const siteStore = useSiteStore()
       </router-link>
     </div>
     <div class="nav-links">
+      <router-link to="/about" class="nav-item about-item" title="About">
+        <i class="pi pi-info-circle info-icon"></i>
+        <span class="label">about</span>
+      </router-link>
+
+      <div class="divider"></div>
+
       <router-link 
         v-for="app in siteStore.availableApps" 
         :key="app.id" 
@@ -119,6 +126,18 @@ const siteStore = useSiteStore()
 
 .nav-item.router-link-active .dot {
   background: #00ffcc;
+}
+
+.info-icon {
+  font-size: 1.2rem;
+  width: 1.2rem;
+  display: flex;
+  justify-content: center;
+  transition: color 0.3s;
+}
+
+.nav-item.router-link-active .info-icon {
+  color: #00ffcc;
 }
 
 .label {
