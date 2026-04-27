@@ -46,6 +46,7 @@ const getPct = (val: number, min: number, max: number) => {
           <select v-model="params.engine" class="gate-btn select-box">
             <option value="classic">Classic (Impulse)</option>
             <option value="buzz">Buzz (Blip)</option>
+            <option value="karplus">Karplus-Strong (unstable)</option>
           </select>
 
           <button class="gate-btn" @click="showLowLevel = !showLowLevel">
@@ -60,7 +61,7 @@ const getPct = (val: number, min: number, max: number) => {
       <!-- Mapping Section -->
       <Card class="mapping-section control-panel">
         <template #content>
-          <div class="section-label"><span>◆</span>Sonification Mapping</div>
+          <div class="section-label"><span>◈</span>Sonification</div>
           <div class="grid">
             <div class="param">
               <div class="param-header">

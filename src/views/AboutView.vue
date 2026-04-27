@@ -67,8 +67,8 @@ const handleSubmit = async () => {
          My main interest at the moment is sonification, particularly the aesthetic challenge of producing tolerable background noise.
          </p>
 
-         <p>When I started looking at sonification I thought the challenge would be creating a sound that varied with data. 
-          That turns out to be the easy bit. What's far, far harder is creating a sound that you don't want to turn off.
+         <p>When I started looking at sonification I thought the difficulty would be creating sound that varied with data. 
+          That turns out to be the easy bit. What's far harder is creating a sound that you don't want to turn off.
          </p>
          
          <p>
