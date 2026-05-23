@@ -13,9 +13,7 @@ export const useSiteStore = defineStore('site', () => {
     { id: 'Conway', name: "Conway's Life" },
     { id: 'Synth', name: 'Polyphonic Synth' },
     { id: 'DaylightSavings', name: 'Daylight Savings' },
-    { id: 'Purr', name: 'Purr' },
-    { id: 'LiquidSynth', name: 'Liquid Resonator' },
-    { id: 'Mallet', name: 'Mallet Box' },
+    { id: 'WebSonifierDemo', name: 'Web Sonifier' },
     { id: 'Formants', name: 'Vocal Formants' },
   ])
   

@@ -3,6 +3,19 @@
   "compilerOptions": {
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo",
     "types": ["vite/client"],
+    "allowJs": true,
+    "checkJs": false,
+    "baseUrl": ".",
+    "paths": {
+      "@web-sonify/core": ["lib/web-sonifier/packages/core/src/index.js"],
+      "@web-sonify/tone": ["lib/web-sonifier/packages/tone/src/ToneSonifier.js"],
+      "@web-sonify/geiger": ["lib/web-sonifier/packages/geiger/src/GeigerSonifier.js"],
+      "@web-sonify/purr": ["lib/web-sonifier/packages/purr/src/PurrSonifier.js"],
+      "@web-sonify/engine": ["lib/web-sonifier/packages/engine/src/EngineSonifier.js"],
+      "@web-sonify/liquid": ["lib/web-sonifier/packages/liquid/src/LiquidSonifier.js"],
+      "@web-sonify/mallet": ["lib/web-sonifier/packages/mallet/src/MalletSonifier.js"],
+      "@web-sonify/drone": ["lib/web-sonifier/packages/drone-sonifier/src/DroneSonifier.js"]
+    },
 
     /* Linting */
     "strict": true,

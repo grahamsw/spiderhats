@@ -24,3 +24,6 @@ dist-ssr
 *.sw?
 .firebase/hosting.ZGlzdA.cache
 .firebase/hosting.ZGlzdA.cache
+
+# npm cache
+.npm-cache/
