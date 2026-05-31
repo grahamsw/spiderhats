@@ -16,3 +16,6 @@
 [submodule "lib/web-sonifier"]
 	path = lib/web-sonifier
 	url = https://github.com/grahamsw/web-sonifier.git
+[submodule "lib/stellations"]
+	path = lib/stellations
+	url = https://github.com/grahamsw/stellations.git

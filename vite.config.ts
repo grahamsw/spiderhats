@@ -1,10 +1,15 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { fileURLToPath, URL } from 'node:url'
+import { templateCompilerOptions } from '@tresjs/core'
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [
+    vue({
+      ...templateCompilerOptions
+    })
+  ],
   resolve: {
     alias: {
       '@web-sonify/core': fileURLToPath(new URL('./lib/web-sonifier/packages/core/src/index.js', import.meta.url)),
