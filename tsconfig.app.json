@@ -14,7 +14,8 @@
       "@web-sonify/engine": ["lib/web-sonifier/packages/engine/src/EngineSonifier.js"],
       "@web-sonify/liquid": ["lib/web-sonifier/packages/liquid/src/LiquidSonifier.js"],
       "@web-sonify/mallet": ["lib/web-sonifier/packages/mallet/src/MalletSonifier.js"],
-      "@web-sonify/drone": ["lib/web-sonifier/packages/drone-sonifier/src/DroneSonifier.js"]
+      "@web-sonify/drone": ["lib/web-sonifier/packages/drone-sonifier/src/DroneSonifier.js"],
+      "@web-sonify/vosc": ["lib/web-sonifier/packages/vosc/src/index.js"]
     },
 
     /* Linting */

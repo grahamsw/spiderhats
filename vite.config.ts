@@ -20,6 +20,16 @@ export default defineConfig({
       '@web-sonify/liquid': fileURLToPath(new URL('./lib/web-sonifier/packages/liquid/src/LiquidSonifier.js', import.meta.url)),
       '@web-sonify/mallet': fileURLToPath(new URL('./lib/web-sonifier/packages/mallet/src/MalletSonifier.js', import.meta.url)),
       '@web-sonify/drone': fileURLToPath(new URL('./lib/web-sonifier/packages/drone-sonifier/src/DroneSonifier.js', import.meta.url)),
+      '@web-sonify/vosc': fileURLToPath(new URL('./lib/web-sonifier/packages/vosc/src/index.js', import.meta.url)),
+    }
+  },
+  server: {
+    proxy: {
+      '/api': {
+        target: 'http://localhost:5001',
+        changeOrigin: true,
+        secure: false
+      }
     }
   }
 })

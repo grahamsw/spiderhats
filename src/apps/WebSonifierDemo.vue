@@ -8,12 +8,15 @@ import { EngineSonifier } from '@web-sonify/engine'
 import { LiquidSonifier } from '@web-sonify/liquid'
 import { MalletSonifier } from '@web-sonify/mallet'
 import { DroneSonifier } from '@web-sonify/drone'
+import { VoscSonifier } from '@web-sonify/vosc'
 
 // Import worklets as URLs
 // @ts-ignore
 import liquidWorkletUrl from '../../lib/web-sonifier/packages/liquid/src/LiquidResonatorProcessor.js?url'
 // @ts-ignore
 import droneWorkletUrl from '../../lib/web-sonifier/packages/drone-sonifier/src/DroneResonatorProcessor.js?url'
+// @ts-ignore
+import voscWorkletUrl from '../../lib/web-sonifier/packages/vosc/src/VoscProcessor.js?url'
 
 // PrimeVue components
 import Button from 'primevue/button'
@@ -35,6 +38,12 @@ class CustomDroneSonifier extends DroneSonifier {
   }
 }
 
+class CustomVoscSonifier extends VoscSonifier {
+  constructor() {
+    super(voscWorkletUrl)
+  }
+}
+
 // ---------------------------------------------------------------------------
 // UI Configs and Metadata
 // ---------------------------------------------------------------------------
@@ -45,7 +54,8 @@ const SONIFIER_OPTIONS = [
   { value: 'engine', label: 'Engine' },
   { value: 'liquid', label: 'Liquid Resonator' },
   { value: 'mallet', label: 'Mallet' },
-  { value: 'drone', label: 'Drone' }
+  { value: 'drone', label: 'Drone' },
+  { value: 'vosc', label: 'VOSC (Wavetable)' }
 ]
 
 const FEED_RATE_OPTIONS = [
@@ -136,6 +146,19 @@ const UI_CONFIGS: Record<string, { mappedParam: string; paramLabel: string; para
       { name: 'pan', label: 'Stereo Pan', type: 'number', min: -1, max: 1, step: 0.1 },
       { name: 'volume', label: 'Volume (0-1)', type: 'number', min: 0, max: 1, step: 0.05 }
     ]
+  },
+  vosc: {
+    mappedParam: 'frequency',
+    paramLabel: 'Carrier Frequency (Hz)',
+    params: [
+      { name: 'waveSet', label: 'Harmonic Set (0-3)', type: 'number', min: 0, max: 3, step: 1 },
+      { name: 'spread', label: 'Voice Spread', type: 'number', min: 0, max: 1, step: 0.05 },
+      { name: 'bufLow', label: 'Buffer Low', type: 'number', min: 0, max: 7, step: 1 },
+      { name: 'bufHigh', label: 'Buffer High', type: 'number', min: 0, max: 7, step: 1 },
+      { name: 'detuneLow', label: 'Detune Low', type: 'number', min: 0, max: 12, step: 0.05 },
+      { name: 'detuneHigh', label: 'Detune High', type: 'number', min: 0, max: 12, step: 0.05 },
+      { name: 'volume', label: 'Volume (0-1)', type: 'number', min: 0, max: 1, step: 0.05 }
+    ]
   }
 }
 
@@ -160,7 +183,26 @@ const settings = ref<Record<string, any>>({
   engine: { inputRange: [85, 115], outputRange: [20, 2000], curve: 'exponential', volume: 0.25, rate: 25, volumeVariance: 0.1, rolloff: -96 },
   liquid: { inputRange: [85, 115], outputRange: [20, 80], curve: 'linear', volume: 0.5, viscosity: 0.5, resonatorVolume: 0.5 },
   mallet: { inputRange: [85, 115], outputRange: [0.5, 10], curve: 'linear', volume: 0.7, hardness: 0.5, boxSize: 1.0, resonance: 0.4, force: 0.7 },
-  drone: { inputRange: [85, 115], outputRange: [20, 200], curve: 'linear', volume: 0.5, nharm: 12, detune: 0.2, pan: 0 }
+  drone: { inputRange: [85, 115], outputRange: [20, 200], curve: 'linear', volume: 0.5, nharm: 12, detune: 0.2, pan: 0 },
+  vosc: {
+    inputRange: [85, 115],
+    outputRange: [100, 800],
+    curve: 'exponential',
+    volume: 0.5,
+    spread: 0.5,
+    waveSet: 0,
+    bufLow: 0,
+    bufHigh: 7,
+    bufSteps: 10,
+    detuneLow: 0.01,
+    detuneHigh: 0.1,
+    detuneSteps: 10,
+    panLow: -1,
+    panHigh: 1,
+    panSteps: 10,
+    releaseTime: 10,
+    gate: 1
+  }
 })
 
 // Deep settings backup for dialog cancel
@@ -177,6 +219,7 @@ runtime.register('engine', EngineSonifier)
 runtime.register('liquid', CustomLiquidSonifier)
 runtime.register('mallet', MalletSonifier)
 runtime.register('drone', CustomDroneSonifier)
+runtime.register('vosc', CustomVoscSonifier)
 
 let activeSonifier: any = null
 let activeSonifierType: string | null = null

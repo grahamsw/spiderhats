@@ -14,8 +14,10 @@ export const useSiteStore = defineStore('site', () => {
     { id: 'Synth', name: 'Polyphonic Synth' },
     { id: 'DaylightSavings', name: 'Daylight Savings' },
     { id: 'WebSonifierDemo', name: 'Web Sonifier' },
+    { id: 'StarsAndStripes', name: 'Stars & Stripes' },
     { id: 'Formants', name: 'Vocal Formants' },
     { id: 'Stellations', name: 'Stellar Polyhedra' },
+    { id: 'MarketLandscape', name: 'Market Landscape' },
   ])
   
   const isLoading = ref(false) // Don't block the UI by default

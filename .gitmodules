@@ -19,3 +19,9 @@
 [submodule "lib/stellations"]
 	path = lib/stellations
 	url = https://github.com/grahamsw/stellations.git
+[submodule "lib/market-landscape"]
+	path = lib/market-landscape
+	url = https://github.com/grahamsw/market_landscape.git
+[submodule "lib/starsandstripes"]
+	path = lib/starsandstripes
+	url = https://github.com/grahamsw/starsandstripes.git

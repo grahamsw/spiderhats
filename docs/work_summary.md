@@ -20,6 +20,8 @@
 - **Daylight Savings**: Solar trajectory visualization.
 - **Purr**: Specialized Tone.js synth for ambient purring sounds.
 - **Formants**: (In progress/Stubbed) Voice formant exploration.
+- **Market Landscape**: 3D financial landscape visualizer with support for multiple market indices (S&P 500, Dow Jones, Nasdaq, FTSE), layout modes, and real-time/mock stock quote tracking.
+
 
 ### Documentation & Context
 - Established `GEMINI.md` for AI context.
