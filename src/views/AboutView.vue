@@ -56,7 +56,7 @@ const handleSubmit = async () => {
     <div class="content-wrapper">
       <header class="about-header">
         <h1 class="glitch-text" data-text="ABOUT SPIDERHATS">ABOUT SPIDERHATS</h1>
-        <p class="subtitle">Sound and Vision</p>
+        <p class="subtitle">sound and vision</p>
       </header>
 
       <section class="intro-section">
@@ -135,6 +135,13 @@ const handleSubmit = async () => {
 </template>
 
 <style scoped>
+@font-face {
+  font-family: 'Blippo';
+  src: url('/fonts/Blippo-Heavy.ttf') format('truetype');
+  font-weight: bold;
+  font-style: normal;
+}
+
 .about-container {
   min-height: 100vh;
   padding: 4rem 2rem;
@@ -166,9 +173,11 @@ const handleSubmit = async () => {
 }
 
 .subtitle {
-  color: #888;
-  font-size: 1.1rem;
+  font-family: 'Blippo', sans-serif;
+  color: #a0a0a0;
+  font-size: 1.8rem;
   margin-top: 0.5rem;
+  letter-spacing: 0.03em;
 }
 
 .intro-section {
