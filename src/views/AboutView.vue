@@ -166,12 +166,11 @@ const handleSubmit = async () => {
 }
 
 .subtitle {
-  font-family: 'Blippo', sans-serif;
-  color: transparent;
-  -webkit-text-stroke: 1.5px #ffffff;
+  font-family: 'Pump', sans-serif;
+  color: #e6df1e;
   font-size: 2.4rem;
   margin-top: 0.8rem;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
 }
 
