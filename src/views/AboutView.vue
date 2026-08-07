@@ -56,7 +56,7 @@ const handleSubmit = async () => {
     <div class="content-wrapper">
       <header class="about-header">
         <h1 class="glitch-text" data-text="ABOUT SPIDERHATS">ABOUT SPIDERHATS</h1>
-        <p class="subtitle">SOUND AND VISION</p>
+        <p class="subtitle">sound and vision</p>
       </header>
 
       <section class="intro-section">
@@ -168,10 +168,9 @@ const handleSubmit = async () => {
 .subtitle {
   font-family: 'Pump', sans-serif;
   color: #e6df1e;
-  font-size: 2.4rem;
+  font-size: 2.2rem;
   margin-top: 0.8rem;
   letter-spacing: 0.02em;
-  text-transform: uppercase;
 }
 
 .intro-section {
