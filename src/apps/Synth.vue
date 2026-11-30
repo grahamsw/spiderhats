@@ -3,16 +3,36 @@
     <div class="panels-wrapper">
 
       <!-- Synth Panel -->
-      <Card class="control-panel synth-panel">
+      <Card :class="['control-panel', 'synth-panel', { 'moog-active': synthType === 'moog' }]">
         <template #title>
-          <div class="panel-title">
-            <i class="pi pi-wave-pulse" style="margin-right: 0.5rem"></i>
-            Polyphonic Synthesizer
+          <div class="synth-panel-header">
+            <div class="panel-title">
+              <i class="pi pi-wave-pulse" style="margin-right: 0.5rem"></i>
+              {{ synthType === 'moog' ? 'Classic Analog Moog' : 'Polyphonic Synthesizer' }}
+            </div>
+            <SelectButton
+              v-model="synthType"
+              :options="synthOptions"
+              optionLabel="label"
+              optionValue="value"
+              :allowEmpty="false"
+              size="small"
+              aria-label="Synthesizer Engine"
+            />
           </div>
         </template>
         <template #content>
           <div class="controls-container">
 
+            <!-- Classic Analog Moog Controls -->
+            <MoogSynthPanel
+              v-if="synthType === 'moog'"
+              v-model="moogParams"
+              @update:modelValue="updateMoogParams"
+            />
+
+            <!-- Polyphonic Synthesizer Controls -->
+            <template v-else>
             <!-- Oscillator 1 -->
             <div class="control-group">
               <label class="control-label">Oscillator 1 Waveform</label>
@@ -120,6 +140,7 @@
                 </div>
               </div>
             </div>
+            </template>
 
             <Divider />
 
@@ -258,6 +279,15 @@ import Slider from 'primevue/slider'
 import Knob from 'primevue/knob'
 import Divider from 'primevue/divider'
 import SelectButton from 'primevue/selectbutton'
+import MoogSynthPanel from '../components/synth/MoogSynthPanel.vue'
+import {
+  MoogSynth,
+  DEFAULT_MOOG_PARAMS,
+  type MoogParams,
+  type MoogRangeLabel,
+  type MoogWaveform,
+  type MoogNoiseType
+} from '../components/synth/MoogSynth'
 
 // --- State ---
 const route = useRoute()
@@ -265,6 +295,40 @@ const router = useRouter()
 
 const parseNum = (val: any, defaultVal: number) => val !== undefined && val !== null && !isNaN(parseFloat(val)) ? parseFloat(val) : defaultVal;
 const parseStr = (val: any, defaultVal: string) => val ? val : defaultVal;
+
+const synthOptions = [
+  { label: 'Poly Synth', value: 'poly' },
+  { label: 'Analog Moog', value: 'moog' }
+]
+const synthType = ref<'poly' | 'moog'>(route.query.synth === 'moog' ? 'moog' : 'poly')
+
+const moogParams = ref<MoogParams>({
+  osc1Range: parseStr(route.query.mo1r, DEFAULT_MOOG_PARAMS.osc1Range) as MoogRangeLabel,
+  osc1Waveform: parseStr(route.query.mo1w, DEFAULT_MOOG_PARAMS.osc1Waveform) as MoogWaveform,
+  osc1Level: parseNum(route.query.mo1l, DEFAULT_MOOG_PARAMS.osc1Level),
+  osc2Range: parseStr(route.query.mo2r, DEFAULT_MOOG_PARAMS.osc2Range) as MoogRangeLabel,
+  osc2Waveform: parseStr(route.query.mo2w, DEFAULT_MOOG_PARAMS.osc2Waveform) as MoogWaveform,
+  osc2Detune: parseNum(route.query.mo2d, DEFAULT_MOOG_PARAMS.osc2Detune),
+  osc2Level: parseNum(route.query.mo2l, DEFAULT_MOOG_PARAMS.osc2Level),
+  osc3Range: parseStr(route.query.mo3r, DEFAULT_MOOG_PARAMS.osc3Range) as MoogRangeLabel,
+  osc3Waveform: parseStr(route.query.mo3w, DEFAULT_MOOG_PARAMS.osc3Waveform) as MoogWaveform,
+  osc3Detune: parseNum(route.query.mo3d, DEFAULT_MOOG_PARAMS.osc3Detune),
+  osc3Level: parseNum(route.query.mo3l, DEFAULT_MOOG_PARAMS.osc3Level),
+  noiseType: parseStr(route.query.mnt, DEFAULT_MOOG_PARAMS.noiseType) as MoogNoiseType,
+  noiseLevel: parseNum(route.query.mnl, DEFAULT_MOOG_PARAMS.noiseLevel),
+  drive: parseNum(route.query.mdrv, DEFAULT_MOOG_PARAMS.drive),
+  glide: parseNum(route.query.mgld, DEFAULT_MOOG_PARAMS.glide),
+  filterCutoff: parseNum(route.query.mfc, DEFAULT_MOOG_PARAMS.filterCutoff),
+  filterResonance: parseNum(route.query.mfr, DEFAULT_MOOG_PARAMS.filterResonance),
+  filterContour: parseNum(route.query.mfco, DEFAULT_MOOG_PARAMS.filterContour),
+  filterAttack: parseNum(route.query.mfa, DEFAULT_MOOG_PARAMS.filterAttack),
+  filterDecay: parseNum(route.query.mfd, DEFAULT_MOOG_PARAMS.filterDecay),
+  filterSustain: parseNum(route.query.mfs, DEFAULT_MOOG_PARAMS.filterSustain),
+  ampAttack: parseNum(route.query.maa, DEFAULT_MOOG_PARAMS.ampAttack),
+  ampDecay: parseNum(route.query.mad, DEFAULT_MOOG_PARAMS.ampDecay),
+  ampSustain: parseNum(route.query.mas, DEFAULT_MOOG_PARAMS.ampSustain),
+  ampRelease: parseNum(route.query.mar, DEFAULT_MOOG_PARAMS.ampRelease)
+})
 
 const volume = ref(parseNum(route.query.vol, -10))
 const reverbMix = ref(parseNum(route.query.rev, 0.2))
@@ -291,24 +355,61 @@ const envRelease = ref(parseNum(route.query.er, 1))
 const activeNotes = ref(new Set<string>())
 
 // Synchronize state changes to URL
-watch([volume, reverbMix, osc1Waveform, osc1PulseWidth, osc2Waveform, osc2PulseWidth, osc2Detune, vibratoRate, vibratoDepth, tremoloRate, tremoloDepth, envAttack, envDecay, envSustain, envRelease], () => {
+watch([synthType, moogParams, volume, reverbMix, osc1Waveform, osc1PulseWidth, osc2Waveform, osc2PulseWidth, osc2Detune, vibratoRate, vibratoDepth, tremoloRate, tremoloDepth, envAttack, envDecay, envSustain, envRelease], () => {
+  const baseQuery = {
+    synth: synthType.value,
+    vol: volume.value.toFixed(1),
+    rev: reverbMix.value.toFixed(2),
+    vr: vibratoRate.value.toFixed(1),
+    vd: vibratoDepth.value.toFixed(0),
+    tr: tremoloRate.value.toFixed(1),
+    td: tremoloDepth.value.toFixed(0)
+  }
+
+  const synthQuery = synthType.value === 'moog'
+    ? {
+        mo1r: moogParams.value.osc1Range,
+        mo1w: moogParams.value.osc1Waveform,
+        mo1l: moogParams.value.osc1Level.toFixed(2),
+        mo2r: moogParams.value.osc2Range,
+        mo2w: moogParams.value.osc2Waveform,
+        mo2d: moogParams.value.osc2Detune.toFixed(0),
+        mo2l: moogParams.value.osc2Level.toFixed(2),
+        mo3r: moogParams.value.osc3Range,
+        mo3w: moogParams.value.osc3Waveform,
+        mo3d: moogParams.value.osc3Detune.toFixed(0),
+        mo3l: moogParams.value.osc3Level.toFixed(2),
+        mnt: moogParams.value.noiseType,
+        mnl: moogParams.value.noiseLevel.toFixed(2),
+        mdrv: moogParams.value.drive.toFixed(2),
+        mgld: moogParams.value.glide.toFixed(2),
+        mfc: Math.round(moogParams.value.filterCutoff).toString(),
+        mfr: moogParams.value.filterResonance.toFixed(1),
+        mfco: moogParams.value.filterContour.toFixed(1),
+        mfa: moogParams.value.filterAttack.toFixed(2),
+        mfd: moogParams.value.filterDecay.toFixed(2),
+        mfs: moogParams.value.filterSustain.toFixed(2),
+        maa: moogParams.value.ampAttack.toFixed(2),
+        mad: moogParams.value.ampDecay.toFixed(2),
+        mas: moogParams.value.ampSustain.toFixed(2),
+        mar: moogParams.value.ampRelease.toFixed(2)
+      }
+    : {
+        o1w: osc1Waveform.value,
+        o1pw: osc1PulseWidth.value.toFixed(2),
+        o2w: osc2Waveform.value,
+        o2pw: osc2PulseWidth.value.toFixed(2),
+        o2d: osc2Detune.value.toFixed(0),
+        ea: envAttack.value.toFixed(2),
+        ed: envDecay.value.toFixed(2),
+        es: envSustain.value.toFixed(2),
+        er: envRelease.value.toFixed(2)
+      }
+
   router.replace({
     query: {
-      vol: volume.value.toFixed(1),
-      rev: reverbMix.value.toFixed(2),
-      o1w: osc1Waveform.value,
-      o1pw: osc1PulseWidth.value.toFixed(2),
-      o2w: osc2Waveform.value,
-      o2pw: osc2PulseWidth.value.toFixed(2),
-      o2d: osc2Detune.value.toFixed(0),
-      vr: vibratoRate.value.toFixed(1),
-      vd: vibratoDepth.value.toFixed(0),
-      tr: tremoloRate.value.toFixed(1),
-      td: tremoloDepth.value.toFixed(0),
-      ea: envAttack.value.toFixed(2),
-      ed: envDecay.value.toFixed(2),
-      es: envSustain.value.toFixed(2),
-      er: envRelease.value.toFixed(2)
+      ...baseQuery,
+      ...synthQuery
     }
   }).catch(() => {})
 }, { deep: true })
@@ -338,6 +439,7 @@ const keyToNoteMap = pianoKeys.reduce((acc, key) => {
 // --- Tone.js Audio Nodes ---
 let polySynth: any = null
 let polySynth2: any = null
+let moogSynth: MoogSynth | null = null
 let fxChannel: any = null
 let masterVolume: any = null
 let reverbEffect: any = null
@@ -392,15 +494,26 @@ const initAudio = async () => {
     }).start()
     tremoloLFO.connect(tremoloGain.gain)
 
+    // 4. Classic Analog Moog Synth
+    moogSynth = new MoogSynth(moogParams.value)
+
     // Wire in effects if they are active
     polySynth.disconnect()
     polySynth2.disconnect()
     polySynth.chain(vibratoEffect, reverbEffect, tremoloGain, fxChannel)
-    polySynth2.chain(vibratoEffect, reverbEffect, tremoloGain, fxChannel)
+    polySynth2.connect(vibratoEffect)
+    moogSynth.connect(vibratoEffect)
     
     console.log('Audio engine initialized.')
   }
 }
+
+watch(synthType, () => {
+  polySynth?.releaseAll()
+  polySynth2?.releaseAll()
+  moogSynth?.releaseAll()
+  activeNotes.value.clear()
+})
 
 // --- Interaction & Handlers ---
 
@@ -411,7 +524,9 @@ const playNote = async (note: string) => {
 
     if (!activeNotes.value.has(note)) {
       activeNotes.value.add(note)
-      if (polySynth && polySynth2) {
+      if (synthType.value === 'moog') {
+        moogSynth?.triggerAttack(note)
+      } else if (polySynth && polySynth2) {
         polySynth.triggerAttack(note)
         polySynth2.triggerAttack(note)
       }
@@ -424,8 +539,18 @@ const playNote = async (note: string) => {
 const stopNote = (note: string) => {
   if (activeNotes.value.has(note)) {
     activeNotes.value.delete(note)
-    polySynth?.triggerRelease(note)
-    polySynth2?.triggerRelease(note)
+    if (synthType.value === 'moog') {
+      moogSynth?.triggerRelease(note)
+    } else {
+      polySynth?.triggerRelease(note)
+      polySynth2?.triggerRelease(note)
+    }
+  }
+}
+
+const updateMoogParams = (params: MoogParams) => {
+  if (moogSynth) {
+    moogSynth.updateParams(params || moogParams.value)
   }
 }
 
@@ -525,6 +650,7 @@ onUnmounted(() => {
   window.removeEventListener('keyup', handleKeyUp)
   if (polySynth) polySynth.dispose()
   if (polySynth2) polySynth2.dispose()
+  if (moogSynth) moogSynth.dispose()
   if (fxChannel) fxChannel.dispose()
   if (reverbEffect) reverbEffect.dispose()
   if (tremoloGain) tremoloGain.dispose()
@@ -591,6 +717,20 @@ onUnmounted(() => {
 
 .synth-panel {
   flex: 1.5 1 450px;
+  border-top: 4px solid var(--p-primary-color) !important;
+  transition: border-color 0.2s ease;
+}
+
+.synth-panel.moog-active {
+  border-top-color: #f59e0b !important;
+}
+
+.synth-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
 }
 
 .effects-panel {
