@@ -3,8 +3,11 @@ import * as Tone from 'tone'
 export type MoogRangeLabel = "32'" | "16'" | "8'" | "4'" | "2'"
 export type MoogWaveform = 'triangle' | 'sawtooth' | 'square' | 'pulse'
 export type MoogNoiseType = 'pink' | 'white'
+export type MoogPolyMode = 'poly' | 'mono'
 
 export interface MoogParams {
+  polyMode: MoogPolyMode
+
   osc1Range: MoogRangeLabel
   osc1Waveform: MoogWaveform
   osc1Level: number
@@ -49,6 +52,8 @@ export const MOOG_RANGES: Array<{ label: MoogRangeLabel; octaves: number }> = [
 export const MOOG_WAVEFORMS: MoogWaveform[] = ['triangle', 'sawtooth', 'square', 'pulse']
 
 export const DEFAULT_MOOG_PARAMS: MoogParams = {
+  polyMode: 'poly',
+
   osc1Range: "16'",
   osc1Waveform: 'sawtooth',
   osc1Level: 0.85,
@@ -84,36 +89,11 @@ export const DEFAULT_MOOG_PARAMS: MoogParams = {
 
 export const MOOG_PRESETS: Record<string, MoogParams> = {
   'Fat Bass': {
-    ...DEFAULT_MOOG_PARAMS
+    ...DEFAULT_MOOG_PARAMS,
+    polyMode: 'mono'
   },
-  'Funky Lead': {
-    osc1Range: "8'",
-    osc1Waveform: 'sawtooth',
-    osc1Level: 0.85,
-    osc2Range: "8'",
-    osc2Waveform: 'square',
-    osc2Detune: 12,
-    osc2Level: 0.65,
-    osc3Range: "4'",
-    osc3Waveform: 'triangle',
-    osc3Detune: -8,
-    osc3Level: 0.3,
-    noiseType: 'white',
-    noiseLevel: 0.03,
-    drive: 0.35,
-    glide: 0.07,
-    filterCutoff: 650,
-    filterResonance: 6.5,
-    filterContour: 3.6,
-    filterAttack: 0.01,
-    filterDecay: 0.22,
-    filterSustain: 0.15,
-    ampAttack: 0.01,
-    ampDecay: 0.25,
-    ampSustain: 0.8,
-    ampRelease: 0.18
-  },
-  'Warm Brass': {
+  'Poly Brass': {
+    polyMode: 'poly',
     osc1Range: "8'",
     osc1Waveform: 'sawtooth',
     osc1Level: 0.8,
@@ -140,7 +120,64 @@ export const MOOG_PRESETS: Record<string, MoogParams> = {
     ampSustain: 0.85,
     ampRelease: 0.45
   },
+  'Funky Lead': {
+    polyMode: 'mono',
+    osc1Range: "8'",
+    osc1Waveform: 'sawtooth',
+    osc1Level: 0.85,
+    osc2Range: "8'",
+    osc2Waveform: 'square',
+    osc2Detune: 12,
+    osc2Level: 0.65,
+    osc3Range: "4'",
+    osc3Waveform: 'triangle',
+    osc3Detune: -8,
+    osc3Level: 0.3,
+    noiseType: 'white',
+    noiseLevel: 0.03,
+    drive: 0.35,
+    glide: 0.07,
+    filterCutoff: 650,
+    filterResonance: 6.5,
+    filterContour: 3.6,
+    filterAttack: 0.01,
+    filterDecay: 0.22,
+    filterSustain: 0.15,
+    ampAttack: 0.01,
+    ampDecay: 0.25,
+    ampSustain: 0.8,
+    ampRelease: 0.18
+  },
+  'Warm Pad': {
+    polyMode: 'poly',
+    osc1Range: "8'",
+    osc1Waveform: 'sawtooth',
+    osc1Level: 0.75,
+    osc2Range: "8'",
+    osc2Waveform: 'triangle',
+    osc2Detune: 16,
+    osc2Level: 0.7,
+    osc3Range: "16'",
+    osc3Waveform: 'sawtooth',
+    osc3Detune: -14,
+    osc3Level: 0.45,
+    noiseType: 'pink',
+    noiseLevel: 0.06,
+    drive: 0.15,
+    glide: 0.03,
+    filterCutoff: 520,
+    filterResonance: 2.0,
+    filterContour: 2.2,
+    filterAttack: 0.45,
+    filterDecay: 0.9,
+    filterSustain: 0.6,
+    ampAttack: 0.35,
+    ampDecay: 0.6,
+    ampSustain: 0.85,
+    ampRelease: 1.1
+  },
   'Sub Drone': {
+    polyMode: 'mono',
     osc1Range: "32'",
     osc1Waveform: 'triangle',
     osc1Level: 1.0,
@@ -168,6 +205,7 @@ export const MOOG_PRESETS: Record<string, MoogParams> = {
     ampRelease: 0.9
   },
   'Acid Squelch': {
+    polyMode: 'mono',
     osc1Range: "16'",
     osc1Waveform: 'sawtooth',
     osc1Level: 0.9,
@@ -201,6 +239,13 @@ const rangeToOctaves = (rangeLabel: MoogRangeLabel): number => {
   return found ? found.octaves : 0
 }
 
+const computeFilterContourHz = (params: MoogParams): number => {
+  const cutoff = Math.max(40, params.filterCutoff)
+  const octaves = Math.max(0, params.filterContour)
+  const target = Math.min(18000, cutoff * Math.pow(2, octaves))
+  return Math.max(0, target - cutoff)
+}
+
 const makeSaturationCurve = (drive: number): Float32Array => {
   const samples = 1024
   const curve = new Float32Array(samples)
@@ -214,15 +259,16 @@ const makeSaturationCurve = (drive: number): Float32Array => {
   return curve
 }
 
-export class MoogSynth {
-  private params: MoogParams
-  private heldNotes: string[] = []
-  private currentNote: string | null = null
+class MoogVoice {
+  params: MoogParams
+  currentNote: string | null = null
+  active = false
+  lastUsed = 0
+  releasedAt = 0
 
   private osc1: Tone.OmniOscillator<any>
   private osc2: Tone.OmniOscillator<any>
   private osc3: Tone.OmniOscillator<any>
-  private noise: Tone.Noise
 
   private osc1Gain: Tone.Gain
   private osc2Gain: Tone.Gain
@@ -237,85 +283,77 @@ export class MoogSynth {
 
   private vca: Tone.Gain
   private ampEnv: Tone.Envelope
-  private driftLfo: Tone.LFO
-  private output: Tone.Limiter
 
-  constructor(initialParams: Partial<MoogParams> = {}) {
-    this.params = { ...DEFAULT_MOOG_PARAMS, ...initialParams }
+  constructor(
+    params: MoogParams,
+    sharedNoise: Tone.Noise,
+    sharedDriftLfo: Tone.LFO,
+    saturationCurve: Float32Array
+  ) {
+    this.params = params
 
-    this.osc1 = this._createOscillator(this.params.osc1Waveform, 0)
-    this.osc2 = this._createOscillator(this.params.osc2Waveform, this.params.osc2Detune)
-    this.osc3 = this._createOscillator(this.params.osc3Waveform, this.params.osc3Detune)
-    this.noise = new Tone.Noise(this.params.noiseType)
+    this.osc1 = this._createOscillator(params.osc1Waveform, 0)
+    this.osc2 = this._createOscillator(params.osc2Waveform, params.osc2Detune)
+    this.osc3 = this._createOscillator(params.osc3Waveform, params.osc3Detune)
 
-    this.osc1Gain = new Tone.Gain(this.params.osc1Level * 0.38)
-    this.osc2Gain = new Tone.Gain(this.params.osc2Level * 0.38)
-    this.osc3Gain = new Tone.Gain(this.params.osc3Level * 0.38)
-    this.noiseGain = new Tone.Gain(this.params.noiseLevel * 0.28)
+    this.osc1Gain = new Tone.Gain(params.osc1Level * 0.38)
+    this.osc2Gain = new Tone.Gain(params.osc2Level * 0.38)
+    this.osc3Gain = new Tone.Gain(params.osc3Level * 0.38)
+    this.noiseGain = new Tone.Gain(params.noiseLevel * 0.28)
     this.mixerSum = new Tone.Gain(1)
 
-    this.driveShaper = new Tone.WaveShaper(makeSaturationCurve(this.params.drive), 1024)
+    this.driveShaper = new Tone.WaveShaper(saturationCurve, 1024)
     this.driveShaper.oversample = '2x'
 
     this.filter = new Tone.Filter({
       type: 'lowpass',
       rolloff: -24,
-      frequency: this.params.filterCutoff,
-      Q: this.params.filterResonance
+      frequency: params.filterCutoff,
+      Q: params.filterResonance
     })
 
     this.filterEnv = new Tone.Envelope({
-      attack: Math.max(0.003, this.params.filterAttack),
-      decay: Math.max(0.01, this.params.filterDecay),
-      sustain: this.params.filterSustain,
-      release: Math.max(0.01, this.params.filterDecay),
+      attack: Math.max(0.003, params.filterAttack),
+      decay: Math.max(0.01, params.filterDecay),
+      sustain: params.filterSustain,
+      release: Math.max(0.01, params.filterDecay),
       attackCurve: 'exponential',
       decayCurve: 'exponential',
       releaseCurve: 'exponential'
     })
-    this.filterEnvDepth = new Tone.Gain(this._computeFilterContourHz())
+    this.filterEnvDepth = new Tone.Gain(computeFilterContourHz(params))
     this.filterEnv.connect(this.filterEnvDepth)
     this.filterEnvDepth.connect(this.filter.frequency)
 
     this.vca = new Tone.Gain(0)
     this.ampEnv = new Tone.Envelope({
-      attack: Math.max(0.003, this.params.ampAttack),
-      decay: Math.max(0.01, this.params.ampDecay),
-      sustain: this.params.ampSustain,
-      release: Math.max(0.01, this.params.ampRelease),
+      attack: Math.max(0.003, params.ampAttack),
+      decay: Math.max(0.01, params.ampDecay),
+      sustain: params.ampSustain,
+      release: Math.max(0.01, params.ampRelease),
       attackCurve: 'linear',
       decayCurve: 'exponential',
       releaseCurve: 'exponential'
     })
     this.ampEnv.connect(this.vca.gain)
 
-    this.output = new Tone.Limiter(-1)
-
-    this.driftLfo = new Tone.LFO({
-      frequency: 0.17,
-      min: -2.2,
-      max: 2.2,
-      type: 'sine'
-    })
-    this.driftLfo.connect(this.osc2.detune)
+    sharedNoise.connect(this.noiseGain)
+    sharedDriftLfo.connect(this.osc2.detune)
 
     this.osc1.connect(this.osc1Gain)
     this.osc2.connect(this.osc2Gain)
     this.osc3.connect(this.osc3Gain)
-    this.noise.connect(this.noiseGain)
 
     this.osc1Gain.connect(this.mixerSum)
     this.osc2Gain.connect(this.mixerSum)
     this.osc3Gain.connect(this.mixerSum)
     this.noiseGain.connect(this.mixerSum)
 
-    this.mixerSum.chain(this.driveShaper, this.filter, this.vca, this.output)
+    this.mixerSum.chain(this.driveShaper, this.filter, this.vca)
 
     this.osc1.start()
     this.osc2.start()
     this.osc3.start()
-    this.noise.start()
-    this.driftLfo.start()
   }
 
   private _createOscillator(waveform: MoogWaveform, detuneCents: number): Tone.OmniOscillator<any> {
@@ -329,81 +367,54 @@ export class MoogSynth {
     return new Tone.OmniOscillator(options)
   }
 
-  private _computeFilterContourHz(): number {
-    const cutoff = Math.max(40, this.params.filterCutoff)
-    const octaves = Math.max(0, this.params.filterContour)
-    const target = Math.min(18000, cutoff * Math.pow(2, octaves))
-    return Math.max(0, target - cutoff)
+  connect(destination: Tone.InputNode): void {
+    this.vca.connect(destination)
   }
 
-  private _setOscillatorsToNote(note: string, glideTime: number): void {
+  setPitch(note: string, time?: number, glideTime = 0): void {
+    const t = time !== undefined ? time : Tone.now()
     const baseFreq = Tone.Frequency(note).toFrequency()
     const f1 = baseFreq * Math.pow(2, rangeToOctaves(this.params.osc1Range))
     const f2 = baseFreq * Math.pow(2, rangeToOctaves(this.params.osc2Range))
     const f3 = baseFreq * Math.pow(2, rangeToOctaves(this.params.osc3Range))
 
     if (glideTime > 0.002 && this.currentNote !== null) {
-      this.osc1.frequency.rampTo(f1, glideTime)
-      this.osc2.frequency.rampTo(f2, glideTime)
-      this.osc3.frequency.rampTo(f3, glideTime)
+      this.osc1.frequency.rampTo(f1, glideTime, t)
+      this.osc2.frequency.rampTo(f2, glideTime, t)
+      this.osc3.frequency.rampTo(f3, glideTime, t)
     } else {
-      const now = Tone.now()
-      this.osc1.frequency.setValueAtTime(f1, now)
-      this.osc2.frequency.setValueAtTime(f2, now)
-      this.osc3.frequency.setValueAtTime(f3, now)
+      this.osc1.frequency.setValueAtTime(f1, t)
+      this.osc2.frequency.setValueAtTime(f2, t)
+      this.osc3.frequency.setValueAtTime(f3, t)
     }
     this.currentNote = note
   }
 
-  connect(destination: Tone.InputNode): this {
-    this.output.connect(destination)
-    return this
+  triggerAttack(note: string, time?: number, glideTime = 0): void {
+    const t = time !== undefined ? time : Tone.now()
+    this.setPitch(note, t, glideTime)
+    this.active = true
+    this.filterEnv.triggerAttack(t)
+    this.ampEnv.triggerAttack(t)
   }
 
-  disconnect(): this {
-    this.output.disconnect()
-    return this
+  triggerRelease(time?: number): void {
+    const t = time !== undefined ? time : Tone.now()
+    this.active = false
+    this.filterEnv.triggerRelease(t)
+    this.ampEnv.triggerRelease(t)
   }
 
-  triggerAttack(note: string): void {
-    const wasPlaying = this.heldNotes.length > 0
-    this.heldNotes = this.heldNotes.filter((n) => n !== note)
-    this.heldNotes.push(note)
-
-    const glideTime = wasPlaying ? this.params.glide : 0
-    this._setOscillatorsToNote(note, glideTime)
-
-    const now = Tone.now()
-    this.filterEnv.triggerAttack(now)
-    this.ampEnv.triggerAttack(now)
+  triggerAttackRelease(note: string, duration: Tone.Unit.Time, time?: number, glideTime = 0): void {
+    const t = time !== undefined ? time : Tone.now()
+    const durSec = Tone.Time(duration).toSeconds()
+    this.setPitch(note, t, glideTime)
+    this.filterEnv.triggerAttackRelease(durSec, t)
+    this.ampEnv.triggerAttackRelease(durSec, t)
   }
 
-  triggerRelease(note: string): void {
-    this.heldNotes = this.heldNotes.filter((n) => n !== note)
-
-    if (this.heldNotes.length > 0) {
-      const previousNote = this.heldNotes[this.heldNotes.length - 1]
-      if (previousNote && previousNote !== this.currentNote) {
-        this._setOscillatorsToNote(previousNote, this.params.glide)
-      }
-    } else {
-      const now = Tone.now()
-      this.filterEnv.triggerRelease(now)
-      this.ampEnv.triggerRelease(now)
-    }
-  }
-
-  releaseAll(): void {
-    this.heldNotes = []
-    const now = Tone.now()
-    this.filterEnv.triggerRelease(now)
-    this.ampEnv.triggerRelease(now)
-  }
-
-  updateParams(nextParams: Partial<MoogParams>): void {
-    const prev = this.params
-    this.params = { ...this.params, ...nextParams }
-    const p = this.params
+  updateParams(prev: MoogParams, p: MoogParams, saturationCurve: Float32Array | null): void {
+    this.params = p
 
     if (p.osc1Waveform !== prev.osc1Waveform) {
       this.osc1.type = p.osc1Waveform as any
@@ -430,7 +441,7 @@ export class MoogSynth {
         p.osc2Range !== prev.osc2Range ||
         p.osc3Range !== prev.osc3Range)
     ) {
-      this._setOscillatorsToNote(this.currentNote, 0.02)
+      this.setPitch(this.currentNote, Tone.now(), 0.02)
     }
 
     this.osc2.detune.rampTo(p.osc2Detune, 0.02)
@@ -439,19 +450,15 @@ export class MoogSynth {
     this.osc1Gain.gain.rampTo(p.osc1Level * 0.38, 0.02)
     this.osc2Gain.gain.rampTo(p.osc2Level * 0.38, 0.02)
     this.osc3Gain.gain.rampTo(p.osc3Level * 0.38, 0.02)
-
-    if (p.noiseType !== prev.noiseType) {
-      this.noise.type = p.noiseType
-    }
     this.noiseGain.gain.rampTo(p.noiseLevel * 0.28, 0.02)
 
-    if (p.drive !== prev.drive) {
-      this.driveShaper.curve = makeSaturationCurve(p.drive)
+    if (saturationCurve) {
+      this.driveShaper.curve = saturationCurve
     }
 
     this.filter.frequency.rampTo(Math.max(40, Math.min(16000, p.filterCutoff)), 0.02)
     this.filter.Q.rampTo(Math.max(0.1, Math.min(18, p.filterResonance)), 0.02)
-    this.filterEnvDepth.gain.rampTo(this._computeFilterContourHz(), 0.02)
+    this.filterEnvDepth.gain.rampTo(computeFilterContourHz(p), 0.02)
 
     this.filterEnv.attack = Math.max(0.003, p.filterAttack)
     this.filterEnv.decay = Math.max(0.01, p.filterDecay)
@@ -465,11 +472,9 @@ export class MoogSynth {
   }
 
   dispose(): void {
-    this.releaseAll()
     this.osc1.dispose()
     this.osc2.dispose()
     this.osc3.dispose()
-    this.noise.dispose()
     this.osc1Gain.dispose()
     this.osc2Gain.dispose()
     this.osc3Gain.dispose()
@@ -481,7 +486,166 @@ export class MoogSynth {
     this.filterEnvDepth.dispose()
     this.vca.dispose()
     this.ampEnv.dispose()
+  }
+}
+
+export class MoogSynth {
+  private params: MoogParams
+  private maxVoices: number
+  private heldNotes: string[] = []
+  private _usageCounter = 0
+
+  private noise: Tone.Noise
+  private driftLfo: Tone.LFO
+  private busGain: Tone.Gain
+  private output: Tone.Limiter
+  private voices: MoogVoice[] = []
+
+  constructor(initialParams: Partial<MoogParams> = {}, maxVoices = 6) {
+    this.params = { ...DEFAULT_MOOG_PARAMS, ...initialParams }
+    this.maxVoices = maxVoices
+
+    this.noise = new Tone.Noise(this.params.noiseType).start()
+    this.driftLfo = new Tone.LFO({
+      frequency: 0.17,
+      min: -2.2,
+      max: 2.2,
+      type: 'sine'
+    }).start()
+
+    this.busGain = new Tone.Gain(this.params.polyMode === 'poly' ? 0.65 : 1.0)
+    this.output = new Tone.Limiter(-1)
+    this.busGain.connect(this.output)
+
+    const initialCurve = makeSaturationCurve(this.params.drive)
+    for (let i = 0; i < this.maxVoices; i++) {
+      const voice = new MoogVoice(this.params, this.noise, this.driftLfo, initialCurve)
+      voice.connect(this.busGain)
+      this.voices.push(voice)
+    }
+  }
+
+  connect(destination: Tone.InputNode): this {
+    this.output.connect(destination)
+    return this
+  }
+
+  disconnect(): this {
+    this.output.disconnect()
+    return this
+  }
+
+  private _allocatePolyVoice(note: string): MoogVoice {
+    const sameNote = this.voices.find((v) => v.active && v.currentNote === note)
+    if (sameNote) return sameNote
+
+    const inactive = this.voices
+      .filter((v) => !v.active)
+      .sort((a, b) => a.releasedAt - b.releasedAt)
+    if (inactive.length > 0 && inactive[0]) return inactive[0]
+
+    return this.voices.slice().sort((a, b) => a.lastUsed - b.lastUsed)[0]!
+  }
+
+  triggerAttack(note: string, time?: number): void {
+    const t = time !== undefined ? time : Tone.now()
+
+    if (this.params.polyMode === 'mono') {
+      const wasPlaying = this.heldNotes.length > 0
+      this.heldNotes = this.heldNotes.filter((n) => n !== note)
+      this.heldNotes.push(note)
+      const glideTime = wasPlaying ? this.params.glide : 0
+      const voice = this.voices[0]!
+      voice.lastUsed = ++this._usageCounter
+      voice.triggerAttack(note, t, glideTime)
+      return
+    }
+
+    const voice = this._allocatePolyVoice(note)
+    voice.lastUsed = ++this._usageCounter
+    voice.triggerAttack(note, t, 0)
+  }
+
+  triggerRelease(note: string, time?: number): void {
+    const t = time !== undefined ? time : Tone.now()
+
+    if (this.params.polyMode === 'mono') {
+      const voice = this.voices[0]!
+      this.heldNotes = this.heldNotes.filter((n) => n !== note)
+      if (this.heldNotes.length > 0) {
+        const previousNote = this.heldNotes[this.heldNotes.length - 1]
+        if (previousNote && previousNote !== voice.currentNote) {
+          voice.setPitch(previousNote, t, this.params.glide)
+        }
+      } else {
+        voice.releasedAt = ++this._usageCounter
+        voice.triggerRelease(t)
+      }
+      return
+    }
+
+    for (const voice of this.voices) {
+      if (voice.active && voice.currentNote === note) {
+        voice.releasedAt = ++this._usageCounter
+        voice.triggerRelease(t)
+      }
+    }
+  }
+
+  triggerAttackRelease(note: string, duration: Tone.Unit.Time, time?: number): void {
+    const t = time !== undefined ? time : Tone.now()
+    const durSec = Tone.Time(duration).toSeconds()
+
+    if (this.params.polyMode === 'mono') {
+      const voice = this.voices[0]!
+      const glideTime = voice.currentNote !== null ? this.params.glide : 0
+      voice.lastUsed = ++this._usageCounter
+      voice.triggerAttackRelease(note, durSec, t, glideTime)
+      return
+    }
+
+    const voice = this.voices.slice().sort((a, b) => a.lastUsed - b.lastUsed)[0]!
+    voice.lastUsed = ++this._usageCounter
+    voice.triggerAttackRelease(note, durSec, t, 0)
+  }
+
+  releaseAll(time?: number): void {
+    const t = time !== undefined ? time : Tone.now()
+    this.heldNotes = []
+    for (const voice of this.voices) {
+      voice.releasedAt = ++this._usageCounter
+      voice.triggerRelease(t)
+    }
+  }
+
+  updateParams(nextParams: Partial<MoogParams>): void {
+    const prev = this.params
+    this.params = { ...this.params, ...nextParams }
+    const p = this.params
+
+    if (p.polyMode !== prev.polyMode) {
+      this.releaseAll()
+      this.busGain.gain.rampTo(p.polyMode === 'poly' ? 0.65 : 1.0, 0.03)
+    }
+
+    if (p.noiseType !== prev.noiseType) {
+      this.noise.type = p.noiseType
+    }
+
+    const saturationCurve = p.drive !== prev.drive ? makeSaturationCurve(p.drive) : null
+    for (const voice of this.voices) {
+      voice.updateParams(prev, p, saturationCurve)
+    }
+  }
+
+  dispose(): void {
+    this.releaseAll()
+    for (const voice of this.voices) {
+      voice.dispose()
+    }
+    this.noise.dispose()
     this.driftLfo.dispose()
+    this.busGain.dispose()
     this.output.dispose()
   }
 }

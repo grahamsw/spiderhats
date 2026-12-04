@@ -1,6 +1,7 @@
 <template>
   <div class="home-container my-app-dark">
-    <div class="panels-wrapper">
+    <div class="page-layout">
+      <div class="panels-wrapper">
 
       <!-- Synth Panel -->
       <Card :class="['control-panel', 'synth-panel', { 'moog-active': synthType === 'moog' }]">
@@ -265,6 +266,19 @@
         </template>
       </Card>
 
+      </div>
+
+      <!-- Sequence Recorder & Visual Piano Roll -->
+      <SequencerPanel
+        ref="sequencerRef"
+        :synthType="synthType"
+        :getSettingsSnapshot="getSettingsSnapshot"
+        :applySettingsSnapshot="applySettingsSnapshot"
+        :triggerNoteOn="triggerSequencerNoteOn"
+        :triggerNoteOff="triggerSequencerNoteOff"
+        :auditionNote="auditionNote"
+        :releaseAllNotes="releaseAllNotes"
+      />
     </div>
   </div>
 </template>
@@ -280,14 +294,17 @@ import Knob from 'primevue/knob'
 import Divider from 'primevue/divider'
 import SelectButton from 'primevue/selectbutton'
 import MoogSynthPanel from '../components/synth/MoogSynthPanel.vue'
+import SequencerPanel from '../components/synth/SequencerPanel.vue'
 import {
   MoogSynth,
   DEFAULT_MOOG_PARAMS,
   type MoogParams,
+  type MoogPolyMode,
   type MoogRangeLabel,
   type MoogWaveform,
   type MoogNoiseType
 } from '../components/synth/MoogSynth'
+import type { SynthSettingsSnapshot } from '../components/synth/sequenceStorage'
 
 // --- State ---
 const route = useRoute()
@@ -303,6 +320,7 @@ const synthOptions = [
 const synthType = ref<'poly' | 'moog'>(route.query.synth === 'moog' ? 'moog' : 'poly')
 
 const moogParams = ref<MoogParams>({
+  polyMode: parseStr(route.query.mpm, DEFAULT_MOOG_PARAMS.polyMode) as MoogPolyMode,
   osc1Range: parseStr(route.query.mo1r, DEFAULT_MOOG_PARAMS.osc1Range) as MoogRangeLabel,
   osc1Waveform: parseStr(route.query.mo1w, DEFAULT_MOOG_PARAMS.osc1Waveform) as MoogWaveform,
   osc1Level: parseNum(route.query.mo1l, DEFAULT_MOOG_PARAMS.osc1Level),
@@ -353,6 +371,7 @@ const envSustain = ref(parseNum(route.query.es, 0.5))
 const envRelease = ref(parseNum(route.query.er, 1))
 
 const activeNotes = ref(new Set<string>())
+const sequencerRef = ref<InstanceType<typeof SequencerPanel> | null>(null)
 
 // Synchronize state changes to URL
 watch([synthType, moogParams, volume, reverbMix, osc1Waveform, osc1PulseWidth, osc2Waveform, osc2PulseWidth, osc2Detune, vibratoRate, vibratoDepth, tremoloRate, tremoloDepth, envAttack, envDecay, envSustain, envRelease], () => {
@@ -368,6 +387,7 @@ watch([synthType, moogParams, volume, reverbMix, osc1Waveform, osc1PulseWidth, o
 
   const synthQuery = synthType.value === 'moog'
     ? {
+        mpm: moogParams.value.polyMode || 'poly',
         mo1r: moogParams.value.osc1Range,
         mo1w: moogParams.value.osc1Waveform,
         mo1l: moogParams.value.osc1Level.toFixed(2),
@@ -447,8 +467,13 @@ let tremoloGain: any = null
 let tremoloLFO: any = null
 let vibratoEffect: any = null
 
+let initAudioPromise: Promise<void> | null = null
+
 const initAudio = async () => {
-  if (!polySynth) {
+  if (polySynth) return
+  if (initAudioPromise) return initAudioPromise
+
+  initAudioPromise = (async () => {
     console.log('Initializing audio engine...')
     
     // 1. Core Output
@@ -505,7 +530,9 @@ const initAudio = async () => {
     moogSynth.connect(vibratoEffect)
     
     console.log('Audio engine initialized.')
-  }
+  })()
+
+  return initAudioPromise
 }
 
 watch(synthType, () => {
@@ -517,6 +544,24 @@ watch(synthType, () => {
 
 // --- Interaction & Handlers ---
 
+const triggerEngineAttack = (note: string) => {
+  if (synthType.value === 'moog') {
+    moogSynth?.triggerAttack(note)
+  } else if (polySynth && polySynth2) {
+    polySynth.triggerAttack(note)
+    polySynth2.triggerAttack(note)
+  }
+}
+
+const triggerEngineRelease = (note: string) => {
+  if (synthType.value === 'moog') {
+    moogSynth?.triggerRelease(note)
+  } else {
+    polySynth?.triggerRelease(note)
+    polySynth2?.triggerRelease(note)
+  }
+}
+
 const playNote = async (note: string) => {
   try {
     await Tone.start()
@@ -524,12 +569,8 @@ const playNote = async (note: string) => {
 
     if (!activeNotes.value.has(note)) {
       activeNotes.value.add(note)
-      if (synthType.value === 'moog') {
-        moogSynth?.triggerAttack(note)
-      } else if (polySynth && polySynth2) {
-        polySynth.triggerAttack(note)
-        polySynth2.triggerAttack(note)
-      }
+      triggerEngineAttack(note)
+      sequencerRef.value?.recordNoteOn(note)
     }
   } catch (err) {
     console.error('Audio playback error:', err)
@@ -539,12 +580,110 @@ const playNote = async (note: string) => {
 const stopNote = (note: string) => {
   if (activeNotes.value.has(note)) {
     activeNotes.value.delete(note)
-    if (synthType.value === 'moog') {
-      moogSynth?.triggerRelease(note)
-    } else {
-      polySynth?.triggerRelease(note)
-      polySynth2?.triggerRelease(note)
-    }
+    triggerEngineRelease(note)
+    sequencerRef.value?.recordNoteOff(note)
+  }
+}
+
+const triggerSequencerNoteOn = async (note: string) => {
+  try {
+    await Tone.start()
+    await initAudio()
+    activeNotes.value.add(note)
+    triggerEngineAttack(note)
+  } catch (err) {
+    console.error('Sequencer playback error:', err)
+  }
+}
+
+const triggerSequencerNoteOff = (note: string) => {
+  activeNotes.value.delete(note)
+  triggerEngineRelease(note)
+}
+
+const auditionNote = async (note: string, durationSec = 0.25) => {
+  try {
+    await Tone.start()
+    await initAudio()
+    triggerEngineAttack(note)
+    setTimeout(() => {
+      triggerEngineRelease(note)
+    }, Math.max(50, durationSec * 1000))
+  } catch (err) {
+    console.error('Audition error:', err)
+  }
+}
+
+const releaseAllNotes = () => {
+  polySynth?.releaseAll()
+  polySynth2?.releaseAll()
+  moogSynth?.releaseAll()
+  activeNotes.value.clear()
+}
+
+const getSettingsSnapshot = (): SynthSettingsSnapshot => ({
+  synthType: synthType.value,
+  polyParams: {
+    osc1Waveform: osc1Waveform.value,
+    osc1PulseWidth: osc1PulseWidth.value,
+    osc2Waveform: osc2Waveform.value,
+    osc2PulseWidth: osc2PulseWidth.value,
+    osc2Detune: osc2Detune.value,
+    envAttack: envAttack.value,
+    envDecay: envDecay.value,
+    envSustain: envSustain.value,
+    envRelease: envRelease.value
+  },
+  moogParams: { ...moogParams.value },
+  modulators: {
+    vibratoRate: vibratoRate.value,
+    vibratoDepth: vibratoDepth.value,
+    tremoloRate: tremoloRate.value,
+    tremoloDepth: tremoloDepth.value
+  },
+  effects: {
+    volume: volume.value,
+    reverbMix: reverbMix.value
+  }
+})
+
+const applySettingsSnapshot = (settings: SynthSettingsSnapshot) => {
+  if (!settings) return
+  if (settings.synthType === 'moog' || settings.synthType === 'poly') {
+    synthType.value = settings.synthType
+  }
+  if (settings.polyParams) {
+    const p = settings.polyParams
+    if (p.osc1Waveform !== undefined) osc1Waveform.value = p.osc1Waveform
+    if (p.osc1PulseWidth !== undefined) osc1PulseWidth.value = Number(p.osc1PulseWidth)
+    if (p.osc2Waveform !== undefined) osc2Waveform.value = p.osc2Waveform
+    if (p.osc2PulseWidth !== undefined) osc2PulseWidth.value = Number(p.osc2PulseWidth)
+    if (p.osc2Detune !== undefined) osc2Detune.value = Number(p.osc2Detune)
+    if (p.envAttack !== undefined) envAttack.value = Number(p.envAttack)
+    if (p.envDecay !== undefined) envDecay.value = Number(p.envDecay)
+    if (p.envSustain !== undefined) envSustain.value = Number(p.envSustain)
+    if (p.envRelease !== undefined) envRelease.value = Number(p.envRelease)
+    updateSynthParams()
+  }
+  if (settings.moogParams) {
+    moogParams.value = { ...DEFAULT_MOOG_PARAMS, ...settings.moogParams }
+    updateMoogParams(moogParams.value)
+  }
+  if (settings.modulators) {
+    const m = settings.modulators
+    if (m.vibratoRate !== undefined) vibratoRate.value = Number(m.vibratoRate)
+    if (m.vibratoDepth !== undefined) vibratoDepth.value = Number(m.vibratoDepth)
+    if (m.tremoloRate !== undefined) tremoloRate.value = Number(m.tremoloRate)
+    if (m.tremoloDepth !== undefined) tremoloDepth.value = Number(m.tremoloDepth)
+    updateVibrato()
+    updateTremolo()
+  }
+  if (settings.effects) {
+    const fx = settings.effects
+    if (fx.volume !== undefined) volume.value = Number(fx.volume)
+    if (fx.reverbMix !== undefined) reverbMix.value = Number(fx.reverbMix)
+    updateVolume()
+    updateReverb()
   }
 }
 
@@ -629,13 +768,20 @@ const adsrPolygonPoints = computed(() => {
   return `${adsrPoints.value} 0,100`
 })
 
+const isTypingInInput = (target: EventTarget | null) => {
+  const el = target as HTMLElement | null
+  const tag = el?.tagName
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(el?.isContentEditable)
+}
+
 const handleKeyDown = (e: KeyboardEvent) => {
-  if (e.repeat) return;
+  if (e.repeat || isTypingInInput(e.target)) return;
   const note = keyToNoteMap[e.key.toLowerCase()];
   if (note) playNote(note);
 }
 
 const handleKeyUp = (e: KeyboardEvent) => {
+  if (isTypingInInput(e.target)) return;
   const note = keyToNoteMap[e.key.toLowerCase()];
   if (note) stopNote(note);
 }
@@ -670,12 +816,19 @@ onUnmounted(() => {
   background-color: transparent;
 }
 
+.page-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+  width: 100%;
+  max-width: 1300px;
+}
+
 .panels-wrapper {
   display: flex;
   flex-wrap: wrap;
   gap: 2rem;
   width: 100%;
-  max-width: 1300px;
   justify-content: center;
 }
 

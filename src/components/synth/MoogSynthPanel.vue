@@ -4,7 +4,16 @@
     <div class="moog-section">
       <div class="section-header">
         <span class="section-title">Presets &amp; Analog Stage</span>
-        <Tag value="MONOPHONIC" severity="warn" class="mono-badge" />
+        <SelectButton
+          :modelValue="modelValue.polyMode || 'poly'"
+          @update:modelValue="updateField('polyMode', $event)"
+          :options="polyModeOptions"
+          optionLabel="label"
+          optionValue="value"
+          :allowEmpty="false"
+          size="small"
+          aria-label="Moog Voice Mode"
+        />
       </div>
 
       <div class="preset-row">
@@ -395,7 +404,6 @@ import Slider from 'primevue/slider'
 import SelectButton from 'primevue/selectbutton'
 import Select from 'primevue/select'
 import Divider from 'primevue/divider'
-import Tag from 'primevue/tag'
 import { MOOG_RANGES, MOOG_WAVEFORMS, MOOG_PRESETS, type MoogParams } from './MoogSynth'
 
 const props = defineProps<{
@@ -406,9 +414,13 @@ const emit = defineEmits<{
   (e: 'update:modelValue', value: MoogParams): void
 }>()
 
+const polyModeOptions = [
+  { label: 'POLY (6v)', value: 'poly' },
+  { label: 'MONO', value: 'mono' }
+]
 const rangeLabels = MOOG_RANGES.map((r) => r.label)
 const presetNames = Object.keys(MOOG_PRESETS)
-const selectedPreset = ref<string>('Fat Bass')
+const selectedPreset = ref<string>('Poly Brass')
 
 const updateField = <K extends keyof MoogParams>(key: K, value: MoogParams[K] | null | undefined) => {
   if (value === null || value === undefined) return
